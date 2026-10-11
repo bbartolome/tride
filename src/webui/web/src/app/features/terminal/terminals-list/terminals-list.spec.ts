@@ -1,6 +1,6 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { ApiClient } from '../../../core/api.client';
 import { TerminalSummary } from '../../../core/api.types';
@@ -13,14 +13,10 @@ const FIXTURE: TerminalSummary[] = [
 
 describe('TerminalsList', () => {
   let listTerminals: ReturnType<typeof vi.fn>;
-  let createTerminal: ReturnType<typeof vi.fn>;
   let removeTerminal: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
     listTerminals = vi.fn().mockReturnValue(of(FIXTURE));
-    createTerminal = vi.fn().mockReturnValue(
-      of({ id: 'wui-000000000099', cwd: 'x', mode: 'shell', label: 'x', createdAt: 0 }),
-    );
     removeTerminal = vi.fn().mockReturnValue(of(undefined));
 
     await TestBed.configureTestingModule({
@@ -30,7 +26,7 @@ describe('TerminalsList', () => {
         provideRouter([]),
         {
           provide: ApiClient,
-          useValue: { listTerminals, createTerminal, removeTerminal } as unknown as ApiClient,
+          useValue: { listTerminals, removeTerminal } as unknown as ApiClient,
         },
       ],
     }).compileComponents();
@@ -76,42 +72,10 @@ describe('TerminalsList', () => {
     expect(message?.textContent).toContain('boom');
   });
 
-  it('rejects an invalid Claude label client-side without ever calling the API', async () => {
+  it('has no new-terminal form', async () => {
     const fixture = TestBed.createComponent(TerminalsList);
     await fixture.whenStable();
-    const root = fixture.nativeElement as HTMLElement;
-
-    (root.querySelector('select[name="mode"]') as HTMLSelectElement).value = 'claude';
-    root
-      .querySelector('select[name="mode"]')!
-      .dispatchEvent(new Event('change'));
-    const labelInput = root.querySelector('input[name="label"]') as HTMLInputElement;
-    labelInput.value = '-dangerously-skip-permissions';
-    labelInput.dispatchEvent(new Event('input'));
-    (root.querySelector('input[name="cwd"]') as HTMLInputElement).value = 'some-dir';
-    root.querySelector('input[name="cwd"]')!.dispatchEvent(new Event('input'));
-
-    root.querySelector('form')!.dispatchEvent(new Event('submit'));
-    await fixture.whenStable();
-
-    expect(createTerminal).not.toHaveBeenCalled();
-    expect(root.querySelector('.create-error')?.textContent).toContain('Label');
-  });
-
-  it('creates a terminal and navigates to it on valid submission', async () => {
-    const fixture = TestBed.createComponent(TerminalsList);
-    await fixture.whenStable();
-    const router = TestBed.inject(Router);
-    const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
-    const root = fixture.nativeElement as HTMLElement;
-
-    (root.querySelector('input[name="cwd"]') as HTMLInputElement).value = 'some-dir';
-    root.querySelector('input[name="cwd"]')!.dispatchEvent(new Event('input'));
-    root.querySelector('form')!.dispatchEvent(new Event('submit'));
-    await fixture.whenStable();
-
-    expect(createTerminal).toHaveBeenCalledWith('some-dir', { mode: 'shell', label: undefined });
-    expect(navigateSpy).toHaveBeenCalledWith(['/terminal', 'wui-000000000099']);
+    expect(fixture.nativeElement.querySelector('form')).toBeNull();
   });
 
   it('delete asks for a light confirm, not the typed dialog, and reloads on confirm', async () => {

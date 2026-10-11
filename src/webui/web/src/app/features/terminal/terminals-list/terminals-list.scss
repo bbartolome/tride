@@ -21,61 +21,6 @@
   font: inherit;
 }
 
-.new-terminal {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  padding: 0 1rem 1rem;
-
-  h2 {
-    margin: 0;
-    font-size: 1rem;
-  }
-
-  label {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    font-size: 0.875rem;
-  }
-
-  input,
-  select {
-    min-height: 44px;
-    padding: 0 0.75rem;
-    border: 1px solid var(--border, #ddd);
-    border-radius: 6px;
-    font: inherit;
-    background: var(--input-bg, #fff);
-    color: inherit;
-  }
-
-  .required {
-    color: var(--badge-warn-fg, #b00);
-  }
-
-  .create {
-    min-height: 44px;
-    padding: 0 1rem;
-    border: none;
-    border-radius: 6px;
-    background: var(--accent, #1a4fa0);
-    color: #fff;
-    font: inherit;
-    align-self: flex-start;
-
-    &:disabled {
-      opacity: 0.6;
-    }
-  }
-}
-
-.create-error {
-  margin: 0;
-  color: var(--badge-warn-fg, #b00);
-  font-size: 0.875rem;
-}
-
 .loading {
   padding: 2rem 1rem;
   text-align: center;
