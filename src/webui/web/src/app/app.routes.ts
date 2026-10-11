@@ -48,23 +48,13 @@ export const routes: Routes = [
     canActivate: [meGuard],
   },
   {
-    // `meGuard` here guarantees `SessionStore` is loaded before `adminGuard`
-    // (on the child route below) ever runs. The bottom-nav's `/admin` tab
-    // link lands on the bare parent, so the empty child redirects straight
-    // to `users` — there's nothing else under `/admin` yet.
+    // `meGuard` runs first so `SessionStore` is loaded before `adminGuard`.
     path: 'admin',
-    canActivate: [meGuard],
-    children: [
-      { path: '', redirectTo: 'users', pathMatch: 'full' },
-      {
-        path: 'users',
-        canActivate: [adminGuard],
-        loadComponent: () =>
-          import('./features/admin/users-page/users-page').then(
-            (m) => m.UsersPage,
-          ),
-      },
-    ],
+    loadComponent: () =>
+      import('./features/admin/admin-page/admin-page').then(
+        (m) => m.AdminPage,
+      ),
+    canActivate: [meGuard, adminGuard],
   },
   {
     path: 'denied',
