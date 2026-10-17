@@ -3,6 +3,7 @@ services:
   tailscale:
     image: tailscale/tailscale:latest
     restart: unless-stopped
+    mem_limit: 256m
     # TS_AUTHKEY arrives via .secret rather than .env: compose only interpolates
     # ${...} from .env, so env_file is how the key reaches the container without
     # sitting in the world-readable config file.
