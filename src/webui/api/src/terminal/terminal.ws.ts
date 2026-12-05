@@ -14,7 +14,7 @@ import { PtyService } from './pty.service';
 import { TerminalTicketService } from './terminal-ticket.service';
 import { TmuxService } from './tmux.service';
 
-const WS_PATH = '/ws/term';
+const WS_PATH = '/tride/ws/term';
 const SESSION_ID_RE = /^wui-[0-9a-f]{12}$/;
 
 // Sane bounds on client-supplied terminal geometry: large enough for any
@@ -163,7 +163,7 @@ function rejectUpgrade(
  * `Test.createTestingModule(...).createNestApplication()` + `app.init()` —
  * which is what lets the e2e suite exercise the real upgrade path at all.
  *
- * `/ws/term` is deliberately NOT protected by the ordinary Nest guards
+ * `/tride/ws/term` is deliberately NOT protected by the ordinary Nest guards
  * (`SameOriginGuard`/`TailscaleAuthGuard`): an HTTP upgrade never reaches
  * Nest's routing/guard pipeline (Express never sees an `upgrade` event), so
  * every check those guards perform is re-implemented here, by hand, against
@@ -212,7 +212,7 @@ export class TerminalWsGateway implements OnModuleInit {
     const url = new URL(req.url ?? '/', `http://${host || 'invalid'}`);
 
     // 1. Route check first, and a SILENT destroy on a miss — this is not
-    // our route, so we must not confirm or deny that `/ws/term` exists.
+    // our route, so we must not confirm or deny that `/tride/ws/term` exists.
     if (url.pathname !== WS_PATH) {
       socket.destroy();
       return;

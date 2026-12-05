@@ -87,7 +87,12 @@ describe('TerminalSocket', () => {
   let onBinary: (data: Uint8Array) => void;
   let binaryCalls: Uint8Array[];
 
-  function createSocket(): TerminalSocket {
+  function createSocket(
+    location: { protocol: string; host: string; baseUri?: string } = {
+      protocol: 'http:',
+      host: 'example.test',
+    },
+  ): TerminalSocket {
     return new TerminalSocket(
       'wui-000000000000',
       mintTicket,
@@ -103,7 +108,7 @@ describe('TerminalSocket', () => {
           return ws as unknown as WebSocket;
         },
         document: fakeDocument as unknown as Document,
-        location: { protocol: 'http:', host: 'example.test' },
+        location,
       },
     );
   }
@@ -125,6 +130,50 @@ describe('TerminalSocket', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+  });
+
+  it('builds the socket URL from the document base, so it stays under the app prefix', async () => {
+    const socket = createSocket({
+      protocol: 'http:',
+      host: 'example.test',
+      baseUri: 'http://example.test/tride/',
+    });
+    socket.start();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(sockets[0].url).toBe(
+      'ws://example.test/tride/ws/term?id=wui-000000000000&ticket=ticket-1',
+    );
+
+    socket.dispose();
+  });
+
+  it('uses wss: when the document base is https:', async () => {
+    const socket = createSocket({
+      protocol: 'https:',
+      host: 'example.test',
+      baseUri: 'https://example.test/tride/',
+    });
+    socket.start();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(sockets[0].url).toBe(
+      'wss://example.test/tride/ws/term?id=wui-000000000000&ticket=ticket-1',
+    );
+
+    socket.dispose();
+  });
+
+  it('falls back to the host root when no document base is given', async () => {
+    const socket = createSocket();
+    socket.start();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(sockets[0].url).toBe(
+      'ws://example.test/ws/term?id=wui-000000000000&ticket=ticket-1',
+    );
+
+    socket.dispose();
   });
 
   it('mints a fresh ticket before every attempt, including reconnects, and embeds it in the URL', async () => {

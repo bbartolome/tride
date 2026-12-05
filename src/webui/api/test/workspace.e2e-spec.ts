@@ -5,6 +5,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
+import { configureApp } from '../src/bootstrap';
 
 const SEEDED_LOGIN = 'seeded-admin@example.com';
 
@@ -69,6 +70,7 @@ describe('Workspace fs (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
+    configureApp(app);
     await app.init();
   });
 
@@ -97,7 +99,7 @@ describe('Workspace fs (e2e)', () => {
 
   it('GET /api/fs/tree with no identity header -> 401 AUTH_REQUIRED', async () => {
     const res = await request(app.getHttpServer())
-      .get('/api/fs/tree?path=.')
+      .get('/tride/api/fs/tree?path=.')
       .expect(401);
     expect(res.body).toEqual({
       code: 'AUTH_REQUIRED',
@@ -108,7 +110,7 @@ describe('Workspace fs (e2e)', () => {
   it('GET /api/fs/tree lists a directory: file sizes present, dotfiles included, symlinks silently omitted', async () => {
     writeFileSync(join(workspaceRoot, 'sub', '.dotfile'), 'x');
     const res = await request(app.getHttpServer())
-      .get('/api/fs/tree?path=sub')
+      .get('/tride/api/fs/tree?path=sub')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(200);
 
@@ -121,7 +123,7 @@ describe('Workspace fs (e2e)', () => {
 
   it('GET /api/fs/tree?path= (empty string) lists the workspace root, not a 400', async () => {
     const res = await request(app.getHttpServer())
-      .get('/api/fs/tree?path=')
+      .get('/tride/api/fs/tree?path=')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(200);
 
@@ -134,7 +136,7 @@ describe('Workspace fs (e2e)', () => {
 
   it('GET /api/fs/tree with no path query param at all -> 400 VALIDATION_ERROR', async () => {
     const res = await request(app.getHttpServer())
-      .get('/api/fs/tree')
+      .get('/tride/api/fs/tree')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(400);
     expect(res.body).toMatchObject({ code: 'VALIDATION_ERROR' });
@@ -144,7 +146,7 @@ describe('Workspace fs (e2e)', () => {
     const repoDir = join(workspaceRoot, 'a-repo');
     mkdirSync(join(repoDir, '.git'), { recursive: true });
     const res = await request(app.getHttpServer())
-      .get('/api/fs/tree?path=.')
+      .get('/tride/api/fs/tree?path=.')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(200);
     const body = res.body as TreeResponseBody;
@@ -161,7 +163,7 @@ describe('Workspace fs (e2e)', () => {
       'GET /api/fs/tree?path=%s -> 403 PATH_OUTSIDE_WORKSPACE',
       async (path) => {
         const res = await request(app.getHttpServer())
-          .get(`/api/fs/tree?path=${encodeURIComponent(path)}`)
+          .get(`/tride/api/fs/tree?path=${encodeURIComponent(path)}`)
           .set('tailscale-user-login', SEEDED_LOGIN)
           .expect(403);
         expect(res.body).toMatchObject({ code: 'PATH_OUTSIDE_WORKSPACE' });
@@ -172,7 +174,7 @@ describe('Workspace fs (e2e)', () => {
       'GET /api/fs/file?path=%s -> 403 PATH_OUTSIDE_WORKSPACE',
       async (path) => {
         const res = await request(app.getHttpServer())
-          .get(`/api/fs/file?path=${encodeURIComponent(path)}`)
+          .get(`/tride/api/fs/file?path=${encodeURIComponent(path)}`)
           .set('tailscale-user-login', SEEDED_LOGIN)
           .expect(403);
         expect(res.body).toMatchObject({ code: 'PATH_OUTSIDE_WORKSPACE' });
@@ -182,7 +184,7 @@ describe('Workspace fs (e2e)', () => {
 
   it('GET /api/fs/file on a binary file -> binary:true with no content', async () => {
     const res = await request(app.getHttpServer())
-      .get('/api/fs/file?path=sub/binary.dat')
+      .get('/tride/api/fs/file?path=sub/binary.dat')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(200);
     const body = res.body as FileResponseBody;
@@ -192,7 +194,7 @@ describe('Workspace fs (e2e)', () => {
 
   it('GET /api/fs/file with max smaller than the file -> truncated:true', async () => {
     const res = await request(app.getHttpServer())
-      .get('/api/fs/file?path=sub/big.txt&max=10')
+      .get('/tride/api/fs/file?path=sub/big.txt&max=10')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(200);
     const body = res.body as FileResponseBody;
@@ -206,7 +208,7 @@ describe('Workspace fs (e2e)', () => {
 
   it('GET /api/fs/file reads a whole small file when it fits under max, with truncated:false', async () => {
     const res = await request(app.getHttpServer())
-      .get('/api/fs/file?path=sub/hello.txt')
+      .get('/tride/api/fs/file?path=sub/hello.txt')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(200);
     expect(res.body).toEqual({

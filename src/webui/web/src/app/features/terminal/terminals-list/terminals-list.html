@@ -1,0 +1,47 @@
+<header class="toolbar">
+  <h1>Terminals</h1>
+  <button
+    type="button"
+    class="refresh"
+    [disabled]="status() === 'loading'"
+    (click)="reload()"
+  >
+    Refresh
+  </button>
+</header>
+
+@if (status() === 'error') {
+  <app-empty-state
+    [message]="error()?.message ?? 'Failed to load terminals.'"
+    [retry]="reload"
+  />
+} @else if (status() === 'loading' && terminals().length === 0) {
+  <p class="loading">Loading terminals…</p>
+} @else if (terminals().length === 0) {
+  <app-empty-state message="No terminals open." />
+} @else {
+  <ul class="terminal-list">
+    @for (terminal of terminals(); track terminal.id) {
+      <li>
+        <a class="terminal-card" [routerLink]="['/terminal', terminal.id]">
+          <div class="terminal-card-main">
+            <span class="label">{{ terminal.label }}</span>
+            <span class="badge" [class.claude]="terminal.mode === 'claude'">{{ terminal.mode }}</span>
+            <button
+              type="button"
+              class="delete"
+              aria-label="Close terminal"
+              (click)="remove(terminal, $event)"
+            >
+              ✕
+            </button>
+          </div>
+          <div class="terminal-card-meta">
+            <span class="cwd">{{ displayCwd(terminal.cwd) }}</span>
+            <span class="created">{{ terminal.createdAt | date: 'short' }}</span>
+          </div>
+        </a>
+      </li>
+    }
+  </ul>
+}

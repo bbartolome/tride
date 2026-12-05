@@ -1,0 +1,25 @@
+.tab-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  background: var(--bg, #fff);
+  border-bottom: 1px solid var(--border, #ddd);
+}
+
+.tab {
+  flex: 1;
+  min-height: 44px;
+  padding: 0.625rem 0.5rem;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted, #666);
+  font: inherit;
+
+  &.active {
+    border-bottom-color: currentColor;
+    color: inherit;
+    font-weight: 600;
+  }
+}

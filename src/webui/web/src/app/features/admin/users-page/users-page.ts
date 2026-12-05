@@ -15,9 +15,8 @@ const SEEDED_REASON =
 const SELF_REMOVE_REASON = 'You cannot remove your own account.';
 
 /**
- * `/admin/users` — admin-only user allowlist management (`GET/POST/PATCH/
- * DELETE /api/users`, `auth/users.controller.ts`). Gated by `adminGuard`,
- * itself nested under the `meGuard`-protected `/admin` parent route.
+ * Users tab of `/admin` — user allowlist management (`GET/POST/PATCH/
+ * DELETE /api/users`, `auth/users.controller.ts`). Route-gated by `adminGuard`.
  *
  * Disabled-state precedence mirrors the server exactly (F30): the seeded
  * check happens BEFORE the self-removal check in `UsersController

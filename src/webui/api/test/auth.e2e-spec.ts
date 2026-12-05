@@ -5,6 +5,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
+import { configureApp } from '../src/bootstrap';
 
 const SEEDED_LOGIN = 'seeded-admin@example.com';
 
@@ -36,6 +37,7 @@ describe('Auth (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
+    configureApp(app);
     await app.init();
   });
 
@@ -63,7 +65,9 @@ describe('Auth (e2e)', () => {
   });
 
   it('GET /api/me with no identity header -> 401 AUTH_REQUIRED', async () => {
-    const res = await request(app.getHttpServer()).get('/api/me').expect(401);
+    const res = await request(app.getHttpServer())
+      .get('/tride/api/me')
+      .expect(401);
     expect(res.body).toEqual({
       code: 'AUTH_REQUIRED',
       message: 'Authentication required',
@@ -72,7 +76,7 @@ describe('Auth (e2e)', () => {
 
   it('GET /api/me with an unknown login -> 403 NOT_ALLOWED with the rejected login in detail', async () => {
     const res = await request(app.getHttpServer())
-      .get('/api/me')
+      .get('/tride/api/me')
       .set('tailscale-user-login', 'nobody@example.com')
       .expect(403);
     expect(res.body).toEqual({
@@ -84,7 +88,7 @@ describe('Auth (e2e)', () => {
 
   it('GET /api/me for a seeded admin -> 200 role=admin seeded=true', async () => {
     const res = await request(app.getHttpServer())
-      .get('/api/me')
+      .get('/tride/api/me')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(200);
     expect(res.body).toMatchObject({
@@ -96,7 +100,7 @@ describe('Auth (e2e)', () => {
 
   it('POST /api/users with a valid identity but no X-Webui-Request header is rejected by the CSRF guard', async () => {
     await request(app.getHttpServer())
-      .post('/api/users')
+      .post('/tride/api/users')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ login: 'newbie@example.com', role: 'user' })
       .expect(403);
@@ -104,7 +108,7 @@ describe('Auth (e2e)', () => {
 
   it('POST /api/users with a valid identity and a foreign Origin is rejected by the CSRF guard', async () => {
     await request(app.getHttpServer())
-      .post('/api/users')
+      .post('/tride/api/users')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .set('X-Webui-Request', '1')
       .set('Origin', 'http://evil.example')
@@ -114,14 +118,14 @@ describe('Auth (e2e)', () => {
 
   it('POST /api/users with the correct triple succeeds and the new runtime user shows up via GET /api/me', async () => {
     await request(app.getHttpServer())
-      .post('/api/users')
+      .post('/tride/api/users')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .set('X-Webui-Request', '1')
       .send({ login: 'newbie@example.com', role: 'user' })
       .expect(201);
 
     const res = await request(app.getHttpServer())
-      .get('/api/me')
+      .get('/tride/api/me')
       .set('tailscale-user-login', 'newbie@example.com')
       .expect(200);
     expect(res.body).toMatchObject({
@@ -133,14 +137,14 @@ describe('Auth (e2e)', () => {
 
   it('a runtime (non-admin) user calling POST /api/users -> 403', async () => {
     await request(app.getHttpServer())
-      .post('/api/users')
+      .post('/tride/api/users')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .set('X-Webui-Request', '1')
       .send({ login: 'newbie@example.com', role: 'user' })
       .expect(201);
 
     await request(app.getHttpServer())
-      .post('/api/users')
+      .post('/tride/api/users')
       .set('tailscale-user-login', 'newbie@example.com')
       .set('X-Webui-Request', '1')
       .send({ login: 'someone-else@example.com', role: 'user' })
@@ -149,7 +153,7 @@ describe('Auth (e2e)', () => {
 
   it('DELETE /api/users/<a seeded login> -> 409, checked before the self-removal check', async () => {
     const res = await request(app.getHttpServer())
-      .delete(`/api/users/${encodeURIComponent(SEEDED_LOGIN)}`)
+      .delete(`/tride/api/users/${encodeURIComponent(SEEDED_LOGIN)}`)
       .set('tailscale-user-login', SEEDED_LOGIN)
       .set('X-Webui-Request', '1')
       .expect(409);

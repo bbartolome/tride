@@ -53,6 +53,12 @@ RUN set -eu; \
     # absent, so it must exist even when the host mounts nothing over it.
     mkdir -p "$home/workspace"; \
     \
+    # Mountpoints of the opencode named volumes. Created here so that they and
+    # their parents (~/.local, ~/.local/share, ~/.local/state) belong to the
+    # user in the image: Docker would otherwise create all of them root-owned,
+    # and a new named volume takes its ownership from the image directory.
+    mkdir -p "$home/.local/share/opencode" "$home/.local/state/opencode"; \
+    \
     # Ubuntu's stock .bashrc returns early for non-interactive shells, and bash
     # sources .bashrc for `ssh host <command>`. Anything a scripted SSH call
     # needs must therefore go ABOVE that guard - appending leaves java, mvn and

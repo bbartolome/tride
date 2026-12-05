@@ -1,0 +1,24 @@
+<nav class="tab-bar" aria-label="Admin sections">
+  @for (tab of tabs; track tab.id) {
+    <button
+      type="button"
+      class="tab"
+      [class.active]="activeTab() === tab.id"
+      [attr.aria-selected]="activeTab() === tab.id"
+      (click)="selectTab(tab.id)"
+    >
+      {{ tab.label }}
+    </button>
+  }
+</nav>
+
+<div class="tab-content">
+  @switch (activeTab()) {
+    @case ('users') {
+      <app-users-page />
+    }
+    @case ('terminals') {
+      <app-terminals-list />
+    }
+  }
+</div>

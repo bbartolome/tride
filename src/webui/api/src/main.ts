@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
+import { configureApp } from './bootstrap';
 import { AppExceptionFilter } from './common/app-exception.filter';
 import { WebuiConfigService } from './config/webui-config.service';
 
@@ -10,6 +11,10 @@ async function bootstrap(): Promise<void> {
   const logger = new Logger('bootstrap');
 
   app.useGlobalFilters(new AppExceptionFilter());
+
+  // The `/tride` prefix and the `/tride` -> `/tride/` redirect. Shared with
+  // the e2e specs, so it lives in bootstrap.ts rather than here.
+  configureApp(app);
 
   // Deliberately no app.enableCors() and no CORS package: emitting no
   // Access-Control-Allow-* headers is load-bearing for the CSRF defence

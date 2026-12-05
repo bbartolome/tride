@@ -27,6 +27,17 @@ import {
 type QueryValue = string | number | boolean | undefined;
 type QueryParams = Record<string, QueryValue>;
 
+/**
+ * Turns an API path (`/api/me`) into a URL relative to the document base
+ * (`api/me`), which the browser resolves against `<base href="/tride/">` to
+ * `/tride/api/me`. The app is mounted under a path prefix and the host root
+ * belongs to a different backend, so a request must never go out
+ * root-relative. Every request in this file goes through here.
+ */
+function apiUrl(path: string): string {
+  return path.startsWith('/') ? path.slice(1) : path;
+}
+
 function toHttpParams(params?: QueryParams): HttpParams | undefined {
   if (!params) {
     return undefined;
@@ -281,6 +292,10 @@ export class ApiClient {
 
   // ---- terminals (terminal/terminal.controller.ts) ----
 
+  listTerminals(): Observable<TerminalSummary[]> {
+    return this.get<TerminalSummary[]>('/api/terminals');
+  }
+
   createTerminal(
     cwd: string,
     opts?: { mode?: TerminalMode; label?: string },
@@ -289,6 +304,13 @@ export class ApiClient {
       cwd,
       ...opts,
     });
+  }
+
+  removeTerminal(id: string): Observable<void> {
+    return this.mutate<void>(
+      'delete',
+      `/api/terminals/${encodeURIComponent(id)}`,
+    );
   }
 
   mintTerminalTicket(id: string): Observable<MintedTicket> {
@@ -303,7 +325,7 @@ export class ApiClient {
   private get<T>(path: string, params?: QueryParams): Observable<T> {
     // GET is a "safe method" under the server's same-origin CSRF check —
     // no X-Webui-Request header required or sent.
-    return this.http.get<T>(path, { params: toHttpParams(params) });
+    return this.http.get<T>(apiUrl(path), { params: toHttpParams(params) });
   }
 
   private mutate<T>(
@@ -316,11 +338,11 @@ export class ApiClient {
     const headers = { 'X-Webui-Request': '1' };
     switch (method) {
       case 'post':
-        return this.http.post<T>(path, body ?? {}, { headers });
+        return this.http.post<T>(apiUrl(path), body ?? {}, { headers });
       case 'patch':
-        return this.http.patch<T>(path, body ?? {}, { headers });
+        return this.http.patch<T>(apiUrl(path), body ?? {}, { headers });
       case 'delete':
-        return this.http.delete<T>(path, { headers, body });
+        return this.http.delete<T>(apiUrl(path), { headers, body });
     }
   }
 }

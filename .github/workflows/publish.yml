@@ -184,6 +184,26 @@ jobs:
           image="${{ env.REGISTRY_IMAGE }}:${{ needs.merge.outputs.version }}"
           docker run --rm "$image" tmux -V
 
+      # The image installs whatever opencode release is the latest at build
+      # time, so the version is printed here for the record.
+      - name: opencode present
+        run: |
+          set -euo pipefail
+          image="${{ env.REGISTRY_IMAGE }}:${{ needs.merge.outputs.version }}"
+          v="$(docker run --rm "$image" opencode --version)"
+          test -n "$v"
+          echo "$v"
+
+      # Tailscale Serve mounts the web UI under /tride, so a front end built
+      # with any other base would load none of its own assets.
+      - name: Front end is built for the /tride/ base
+        run: |
+          set -euo pipefail
+          image="${{ env.REGISTRY_IMAGE }}:${{ needs.merge.outputs.version }}"
+          out="$(docker run --rm "$image" grep -o '<base href="[^"]*">' /opt/webui/web/browser/index.html)"
+          echo "$out"
+          test "$out" = '<base href="/tride/">'
+
   # Exercises the auth matrix end to end against the thin per-user layer built
   # on top of the just-published image. No tailnet is available here - the app
   # only ever reads a plain Tailscale-User-Login header, so curl -H stands in
@@ -202,7 +222,9 @@ jobs:
           docker build -t dc-test --build-arg BASE_IMAGE="$image" --build-arg SSH_USER=runner --build-arg HOST_HOME_DIR=/home src/installer
 
       # WEBUI_ADMIN_LOGINS seeds the allowlist (see src/cmd.sh's
-      # write_webui_env) so /api/me has a known-good identity to check against.
+      # write_webui_env) so the `me` probes below have a known-good identity
+      # to check against. The API lives under the /tride prefix; only /healthz
+      # stays at the root of the port.
       # No docker socket, authorized_keys or sudopass is provided - cmd.sh
       # tolerates all three being absent, so the container still starts clean.
       # WEBUI_REQUIRE_AUTH=true pins this container to the enforced-auth path;
@@ -235,20 +257,20 @@ jobs:
       - name: No identity header is rejected as 401
         run: |
           set -euo pipefail
-          status="$(docker exec dc-test curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8088/api/me)"
+          status="$(docker exec dc-test curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8088/tride/api/me)"
           test "$status" = "401"
 
       - name: Seeded admin identity is accepted with role admin
         run: |
           set -euo pipefail
-          body="$(docker exec dc-test curl -s -H 'Tailscale-User-Login: admin@example.com' http://127.0.0.1:8088/api/me)"
+          body="$(docker exec dc-test curl -s -H 'Tailscale-User-Login: admin@example.com' http://127.0.0.1:8088/tride/api/me)"
           echo "$body"
           echo "$body" | grep -q '"role":"admin"'
 
       - name: Unknown identity is rejected as 403
         run: |
           set -euo pipefail
-          status="$(docker exec dc-test curl -s -o /dev/null -w '%{http_code}' -H 'Tailscale-User-Login: nobody@example.com' http://127.0.0.1:8088/api/me)"
+          status="$(docker exec dc-test curl -s -o /dev/null -w '%{http_code}' -H 'Tailscale-User-Login: nobody@example.com' http://127.0.0.1:8088/tride/api/me)"
           test "$status" = "403"
 
       # Proves the bind behaviourally rather than by reading a socket table:
@@ -297,7 +319,7 @@ jobs:
       - name: No header is accepted with role admin by default
         run: |
           set -euo pipefail
-          body="$(docker exec dc-test-open curl -s http://127.0.0.1:8088/api/me)"
+          body="$(docker exec dc-test-open curl -s http://127.0.0.1:8088/tride/api/me)"
           echo "$body"
           echo "$body" | grep -q '"role":"admin"'
 

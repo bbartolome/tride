@@ -1,0 +1,7 @@
+# The install folder is the build context of the per-user layer. Its Dockerfile
+# copies nothing, but without this file every build would still send the
+# wizard's secrets to the Docker daemon.
+.env
+.secret
+.sudopass
+.opencodepass

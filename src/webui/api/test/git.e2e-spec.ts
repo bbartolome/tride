@@ -13,6 +13,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
+import { configureApp } from '../src/bootstrap';
 import {
   createAheadBehindFixture,
   createMultiRepoWorkspace,
@@ -67,6 +68,7 @@ describe('Git (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
+    configureApp(app);
     await app.init();
   });
 
@@ -95,7 +97,7 @@ describe('Git (e2e)', () => {
 
   it('GET /api/repos with no identity header -> 401 AUTH_REQUIRED', async () => {
     const res = await request(app.getHttpServer())
-      .get('/api/repos')
+      .get('/tride/api/repos')
       .expect(401);
     expect(res.body).toEqual({
       code: 'AUTH_REQUIRED',
@@ -105,7 +107,7 @@ describe('Git (e2e)', () => {
 
   it('GET /api/repos discovers the plain repo and both sides of the worktree pair, and excludes every skipped case', async () => {
     const res = await request(app.getHttpServer())
-      .get('/api/repos')
+      .get('/tride/api/repos')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(200);
 
@@ -129,12 +131,12 @@ describe('Git (e2e)', () => {
 
   it('GET /api/repos?refresh=1 recomputes rather than only ever serving a cached result', async () => {
     await request(app.getHttpServer())
-      .get('/api/repos')
+      .get('/tride/api/repos')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(200);
 
     const res = await request(app.getHttpServer())
-      .get('/api/repos?refresh=1')
+      .get('/tride/api/repos?refresh=1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(200);
 
@@ -144,7 +146,7 @@ describe('Git (e2e)', () => {
 
   it('GET /api/git/status with no identity header -> 401 AUTH_REQUIRED', async () => {
     const res = await request(app.getHttpServer())
-      .get('/api/git/status')
+      .get('/tride/api/git/status')
       .query({ repo: 'plain-repo' })
       .expect(401);
     expect(res.body).toEqual({
@@ -155,7 +157,7 @@ describe('Git (e2e)', () => {
 
   it('GET /api/git/status?repo=plain-repo returns a clean status with no entries', async () => {
     const res = await request(app.getHttpServer())
-      .get('/api/git/status')
+      .get('/tride/api/git/status')
       .query({ repo: 'plain-repo' })
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(200);
@@ -172,7 +174,7 @@ describe('Git (e2e)', () => {
 
   it('GET /api/git/status with no repo param -> 400 VALIDATION_ERROR', async () => {
     const res = await request(app.getHttpServer())
-      .get('/api/git/status')
+      .get('/tride/api/git/status')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(400);
     expect(res.body).toMatchObject({ code: 'VALIDATION_ERROR' });
@@ -180,7 +182,7 @@ describe('Git (e2e)', () => {
 
   it('GET /api/git/status?repo=does-not-exist -> 404 REPO_NOT_FOUND', async () => {
     const res = await request(app.getHttpServer())
-      .get('/api/git/status')
+      .get('/tride/api/git/status')
       .query({ repo: 'does-not-exist' })
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(404);
@@ -209,7 +211,7 @@ describe('Git (e2e)', () => {
     );
 
     const res = await request(app.getHttpServer())
-      .get('/api/git/status')
+      .get('/tride/api/git/status')
       .query({ repo: 'plain-repo' })
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(200);
@@ -232,7 +234,7 @@ describe('Git (e2e)', () => {
 
   it('GET /api/git/diff with no identity header -> 401 AUTH_REQUIRED', async () => {
     const res = await request(app.getHttpServer())
-      .get('/api/git/diff')
+      .get('/tride/api/git/diff')
       .query({ repo: 'plain-repo' })
       .expect(401);
     expect(res.body).toEqual({
@@ -258,12 +260,12 @@ describe('Git (e2e)', () => {
     );
 
     const staged = await request(app.getHttpServer())
-      .get('/api/git/diff')
+      .get('/tride/api/git/diff')
       .query({ repo: 'plain-repo', path: 'a.txt', staged: '1' })
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(200);
     const unstaged = await request(app.getHttpServer())
-      .get('/api/git/diff')
+      .get('/tride/api/git/diff')
       .query({ repo: 'plain-repo', path: 'a.txt' })
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(200);
@@ -284,7 +286,7 @@ describe('Git (e2e)', () => {
     });
 
     const res = await request(app.getHttpServer())
-      .get('/api/git/diff')
+      .get('/tride/api/git/diff')
       .query({ repo: 'plain-repo', path: 'bin.dat', staged: '1' })
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(200);
@@ -294,7 +296,7 @@ describe('Git (e2e)', () => {
 
   it('GET /api/git/diff/summary with no identity header -> 401 AUTH_REQUIRED', async () => {
     const res = await request(app.getHttpServer())
-      .get('/api/git/diff/summary')
+      .get('/tride/api/git/diff/summary')
       .query({ repo: 'plain-repo' })
       .expect(401);
     expect(res.body).toEqual({
@@ -330,7 +332,7 @@ describe('Git (e2e)', () => {
     execFileSync('git', ['add', '-A'], { cwd: workspace.plainRepo });
 
     const res = await request(app.getHttpServer())
-      .get('/api/git/diff/summary')
+      .get('/tride/api/git/diff/summary')
       .query({ repo: 'plain-repo', staged: '1' })
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(200);
@@ -352,7 +354,7 @@ describe('Git (e2e)', () => {
 
   it('GET /api/git/show with no identity header -> 401 AUTH_REQUIRED', async () => {
     const res = await request(app.getHttpServer())
-      .get('/api/git/show')
+      .get('/tride/api/git/show')
       .query({ repo: 'plain-repo', rev: 'HEAD' })
       .expect(401);
     expect(res.body).toEqual({
@@ -382,7 +384,7 @@ describe('Git (e2e)', () => {
 
     // Bare SHA, no path filter, proves checkRefFormat is not applied (F59).
     const full = await request(app.getHttpServer())
-      .get('/api/git/show')
+      .get('/tride/api/git/show')
       .query({ repo: 'plain-repo', rev: sha })
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(200);
@@ -393,7 +395,7 @@ describe('Git (e2e)', () => {
     expect((full.body as { diffText: string }).diffText).toContain('a/y.txt');
 
     const scoped = await request(app.getHttpServer())
-      .get('/api/git/show')
+      .get('/tride/api/git/show')
       .query({ repo: 'plain-repo', rev: sha, path: 'x.txt' })
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(200);
@@ -405,7 +407,7 @@ describe('Git (e2e)', () => {
 
   it('GET /api/git/show with no rev param -> 400 VALIDATION_ERROR', async () => {
     const res = await request(app.getHttpServer())
-      .get('/api/git/show')
+      .get('/tride/api/git/show')
       .query({ repo: 'plain-repo' })
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(400);
@@ -414,7 +416,7 @@ describe('Git (e2e)', () => {
 
   it('GET /api/git/log with no identity header -> 401 AUTH_REQUIRED', async () => {
     const res = await request(app.getHttpServer())
-      .get('/api/git/log')
+      .get('/tride/api/git/log')
       .query({ repo: 'plain-repo' })
       .expect(401);
     expect(res.body).toEqual({
@@ -449,7 +451,7 @@ describe('Git (e2e)', () => {
     commit('c.txt', '1\n', 'commit 5');
 
     const page = await request(app.getHttpServer())
-      .get('/api/git/log')
+      .get('/tride/api/git/log')
       .query({ repo: 'plain-repo', limit: 2, skip: 0 })
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(200);
@@ -459,7 +461,7 @@ describe('Git (e2e)', () => {
     expect(pageEntries[1].message).toBe(trickyMessage);
 
     const nextPage = await request(app.getHttpServer())
-      .get('/api/git/log')
+      .get('/tride/api/git/log')
       .query({ repo: 'plain-repo', limit: 2, skip: 2 })
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(200);
@@ -468,7 +470,7 @@ describe('Git (e2e)', () => {
     ).toEqual([shas[2], shas[1]]);
 
     const scoped = await request(app.getHttpServer())
-      .get('/api/git/log')
+      .get('/tride/api/git/log')
       .query({ repo: 'plain-repo', path: 'scoped.txt' })
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(200);
@@ -483,7 +485,7 @@ describe('Git (e2e)', () => {
 
   it('POST /api/git/stage with no identity header -> 401 AUTH_REQUIRED', async () => {
     const res = await request(app.getHttpServer())
-      .post('/api/git/stage')
+      .post('/tride/api/git/stage')
       .set('X-Webui-Request', '1')
       .send({ repo: 'plain-repo', all: true })
       .expect(401);
@@ -498,7 +500,7 @@ describe('Git (e2e)', () => {
     writeFileSync(join(workspace.plainRepo, 'b.txt'), 'b\n');
 
     await request(app.getHttpServer())
-      .post('/api/git/stage')
+      .post('/tride/api/git/stage')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ repo: 'plain-repo', paths: ['a.txt'] })
@@ -511,7 +513,7 @@ describe('Git (e2e)', () => {
     expect(status).toContain('?? b.txt');
 
     const neither = await request(app.getHttpServer())
-      .post('/api/git/stage')
+      .post('/tride/api/git/stage')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ repo: 'plain-repo' })
@@ -519,7 +521,7 @@ describe('Git (e2e)', () => {
     expect(neither.body).toMatchObject({ code: 'VALIDATION_ERROR' });
 
     const both = await request(app.getHttpServer())
-      .post('/api/git/stage')
+      .post('/tride/api/git/stage')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ repo: 'plain-repo', paths: ['b.txt'], all: true })
@@ -532,7 +534,7 @@ describe('Git (e2e)', () => {
     writeFileSync(join(workspace.plainRepo, 'b.txt'), 'b\n');
 
     await request(app.getHttpServer())
-      .post('/api/git/stage')
+      .post('/tride/api/git/stage')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ repo: 'plain-repo', all: true })
@@ -547,7 +549,7 @@ describe('Git (e2e)', () => {
 
   it('POST /api/git/unstage with no identity header -> 401 AUTH_REQUIRED', async () => {
     const res = await request(app.getHttpServer())
-      .post('/api/git/unstage')
+      .post('/tride/api/git/unstage')
       .set('X-Webui-Request', '1')
       .send({ repo: 'plain-repo', all: true })
       .expect(401);
@@ -561,14 +563,14 @@ describe('Git (e2e)', () => {
     writeFileSync(join(workspace.plainRepo, 'a.txt'), 'a\n');
     writeFileSync(join(workspace.plainRepo, 'b.txt'), 'b\n');
     await request(app.getHttpServer())
-      .post('/api/git/stage')
+      .post('/tride/api/git/stage')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ repo: 'plain-repo', all: true })
       .expect(200);
 
     await request(app.getHttpServer())
-      .post('/api/git/unstage')
+      .post('/tride/api/git/unstage')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ repo: 'plain-repo', paths: ['a.txt'] })
@@ -583,7 +585,7 @@ describe('Git (e2e)', () => {
 
   it('POST /api/git/discard with no identity header -> 401 AUTH_REQUIRED', async () => {
     const res = await request(app.getHttpServer())
-      .post('/api/git/discard')
+      .post('/tride/api/git/discard')
       .set('X-Webui-Request', '1')
       .send({ repo: 'plain-repo', paths: ['a.txt'], confirm: 'discard' })
       .expect(401);
@@ -604,7 +606,7 @@ describe('Git (e2e)', () => {
     writeFileSync(join(workspace.plainRepo, 'tracked.txt'), 'modified\n');
 
     await request(app.getHttpServer())
-      .post('/api/git/discard')
+      .post('/tride/api/git/discard')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({
@@ -631,7 +633,7 @@ describe('Git (e2e)', () => {
     writeFileSync(outsideFile, 'must survive\n');
 
     await request(app.getHttpServer())
-      .post('/api/git/discard')
+      .post('/tride/api/git/discard')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({
@@ -655,7 +657,7 @@ describe('Git (e2e)', () => {
       writeFileSync(join(workspace.plainRepo, 'a.txt'), 'a\n');
 
       const wrong = await request(app.getHttpServer())
-        .post('/api/git/discard')
+        .post('/tride/api/git/discard')
         .set('X-Webui-Request', '1')
         .set('tailscale-user-login', SEEDED_LOGIN)
         .send({ repo: 'plain-repo', paths: ['a.txt'], confirm: 'nope' })
@@ -663,7 +665,7 @@ describe('Git (e2e)', () => {
       expect(wrong.body).toMatchObject({ code: 'CONFIRMATION_REQUIRED' });
 
       const missing = await request(app.getHttpServer())
-        .post('/api/git/discard')
+        .post('/tride/api/git/discard')
         .set('X-Webui-Request', '1')
         .set('tailscale-user-login', SEEDED_LOGIN)
         .send({ repo: 'plain-repo', paths: ['a.txt'] })
@@ -680,7 +682,7 @@ describe('Git (e2e)', () => {
 
   it('POST /api/git/commit with no identity header -> 401 AUTH_REQUIRED', async () => {
     const res = await request(app.getHttpServer())
-      .post('/api/git/commit')
+      .post('/tride/api/git/commit')
       .set('X-Webui-Request', '1')
       .send({ repo: 'plain-repo', message: 'x' })
       .expect(401);
@@ -699,14 +701,14 @@ describe('Git (e2e)', () => {
 
     writeFileSync(join(workspace.plainRepo, 'a.txt'), 'a\n');
     await request(app.getHttpServer())
-      .post('/api/git/stage')
+      .post('/tride/api/git/stage')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ repo: 'plain-repo', all: true })
       .expect(200);
 
     const res = await request(app.getHttpServer())
-      .post('/api/git/commit')
+      .post('/tride/api/git/commit')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ repo: 'plain-repo', message: 'add a.txt' })
@@ -734,7 +736,7 @@ describe('Git (e2e)', () => {
       .trim();
 
     await request(app.getHttpServer())
-      .post('/api/git/commit')
+      .post('/tride/api/git/commit')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ repo: 'plain-repo', message: 'amended message', amend: true })
@@ -759,7 +761,7 @@ describe('Git (e2e)', () => {
     execFileSync('git', ['add', '-A'], { cwd: workspace.plainRepo });
 
     await request(app.getHttpServer())
-      .post('/api/git/commit')
+      .post('/tride/api/git/commit')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ repo: 'plain-repo', message: 'signed commit', signoff: true })
@@ -773,7 +775,7 @@ describe('Git (e2e)', () => {
 
   it('POST /api/git/commit on a clean tree -> 409 NOTHING_TO_COMMIT', async () => {
     const res = await request(app.getHttpServer())
-      .post('/api/git/commit')
+      .post('/tride/api/git/commit')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ repo: 'plain-repo', message: 'no-op' })
@@ -785,7 +787,7 @@ describe('Git (e2e)', () => {
     const runSpy = jest.spyOn(GitRunner.prototype, 'run');
     try {
       const blank = await request(app.getHttpServer())
-        .post('/api/git/commit')
+        .post('/tride/api/git/commit')
         .set('X-Webui-Request', '1')
         .set('tailscale-user-login', SEEDED_LOGIN)
         .send({ repo: 'plain-repo', message: '   ' })
@@ -793,7 +795,7 @@ describe('Git (e2e)', () => {
       expect(blank.body).toMatchObject({ code: 'VALIDATION_ERROR' });
 
       const blankAmend = await request(app.getHttpServer())
-        .post('/api/git/commit')
+        .post('/tride/api/git/commit')
         .set('X-Webui-Request', '1')
         .set('tailscale-user-login', SEEDED_LOGIN)
         .send({ repo: 'plain-repo', message: '', amend: true })
@@ -812,7 +814,7 @@ describe('Git (e2e)', () => {
 
     const message = '-fix: leading dash';
     await request(app.getHttpServer())
-      .post('/api/git/commit')
+      .post('/tride/api/git/commit')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ repo: 'plain-repo', message })
@@ -832,7 +834,7 @@ describe('Git (e2e)', () => {
 
   it('GET /api/git/branches with no identity header -> 401 AUTH_REQUIRED', async () => {
     const res = await request(app.getHttpServer())
-      .get('/api/git/branches')
+      .get('/tride/api/git/branches')
       .query({ repo: 'plain-repo' })
       .expect(401);
     expect(res.body).toEqual({
@@ -862,10 +864,11 @@ describe('Git (e2e)', () => {
         imports: [AppModule],
       }).compile();
       branchApp = moduleFixture.createNestApplication();
+      configureApp(branchApp);
       await branchApp.init();
 
       const res = await request(branchApp.getHttpServer())
-        .get('/api/git/branches')
+        .get('/tride/api/git/branches')
         .query({ repo: 'local' })
         .set('tailscale-user-login', SEEDED_LOGIN)
         .expect(200);
@@ -919,7 +922,7 @@ describe('Git (e2e)', () => {
     });
 
     const res = await request(app.getHttpServer())
-      .get('/api/git/branches')
+      .get('/tride/api/git/branches')
       .query({ repo: 'plain-repo' })
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(200);
@@ -932,7 +935,7 @@ describe('Git (e2e)', () => {
 
   it('POST /api/git/checkout with no identity header -> 401 AUTH_REQUIRED', async () => {
     const res = await request(app.getHttpServer())
-      .post('/api/git/checkout')
+      .post('/tride/api/git/checkout')
       .set('X-Webui-Request', '1')
       .send({ repo: 'plain-repo', branch: 'main' })
       .expect(401);
@@ -946,7 +949,7 @@ describe('Git (e2e)', () => {
     execFileSync('git', ['branch', 'other'], { cwd: workspace.plainRepo });
 
     await request(app.getHttpServer())
-      .post('/api/git/checkout')
+      .post('/tride/api/git/checkout')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ repo: 'plain-repo', branch: 'other' })
@@ -969,7 +972,7 @@ describe('Git (e2e)', () => {
     writeAndCommitViaCli(workspace.plainRepo, 'a.txt', 'second\n', 'second');
 
     await request(app.getHttpServer())
-      .post('/api/git/checkout')
+      .post('/tride/api/git/checkout')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({
@@ -1010,7 +1013,7 @@ describe('Git (e2e)', () => {
     writeAndCommitViaCli(workspace.plainRepo, 'a.txt', 'second\n', 'second');
 
     await request(app.getHttpServer())
-      .post('/api/git/checkout')
+      .post('/tride/api/git/checkout')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({
@@ -1038,7 +1041,7 @@ describe('Git (e2e)', () => {
   it('POST /api/git/checkout with an invalid branch name -> 400 INVALID_REF', async () => {
     for (const invalidName of ['..bad', '-flag']) {
       const res = await request(app.getHttpServer())
-        .post('/api/git/checkout')
+        .post('/tride/api/git/checkout')
         .set('X-Webui-Request', '1')
         .set('tailscale-user-login', SEEDED_LOGIN)
         .send({ repo: 'plain-repo', branch: invalidName })
@@ -1049,7 +1052,7 @@ describe('Git (e2e)', () => {
 
   it('POST /api/git/branch with no identity header -> 401 AUTH_REQUIRED', async () => {
     const res = await request(app.getHttpServer())
-      .post('/api/git/branch')
+      .post('/tride/api/git/branch')
       .set('X-Webui-Request', '1')
       .send({ repo: 'plain-repo', name: 'feature' })
       .expect(401);
@@ -1061,7 +1064,7 @@ describe('Git (e2e)', () => {
 
   it('POST /api/git/branch creates a branch without switching to it', async () => {
     await request(app.getHttpServer())
-      .post('/api/git/branch')
+      .post('/tride/api/git/branch')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ repo: 'plain-repo', name: 'feature' })
@@ -1081,7 +1084,7 @@ describe('Git (e2e)', () => {
 
   it('POST /api/git/branch with an invalid name -> 400 INVALID_REF', async () => {
     const res = await request(app.getHttpServer())
-      .post('/api/git/branch')
+      .post('/tride/api/git/branch')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ repo: 'plain-repo', name: '..bad' })
@@ -1093,7 +1096,7 @@ describe('Git (e2e)', () => {
     execFileSync('git', ['branch', 'dup'], { cwd: workspace.plainRepo });
 
     const res = await request(app.getHttpServer())
-      .post('/api/git/branch')
+      .post('/tride/api/git/branch')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ repo: 'plain-repo', name: 'dup' })
@@ -1103,7 +1106,7 @@ describe('Git (e2e)', () => {
 
   it('DELETE /api/git/branch with no identity header -> 401 AUTH_REQUIRED', async () => {
     const res = await request(app.getHttpServer())
-      .delete('/api/git/branch')
+      .delete('/tride/api/git/branch')
       .set('X-Webui-Request', '1')
       .send({ repo: 'plain-repo', name: 'feature' })
       .expect(401);
@@ -1117,7 +1120,7 @@ describe('Git (e2e)', () => {
     execFileSync('git', ['branch', 'gone-soon'], { cwd: workspace.plainRepo });
 
     await request(app.getHttpServer())
-      .delete('/api/git/branch')
+      .delete('/tride/api/git/branch')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ repo: 'plain-repo', name: 'gone-soon' })
@@ -1131,7 +1134,7 @@ describe('Git (e2e)', () => {
 
   it('DELETE /api/git/branch with an invalid name -> 400 INVALID_REF', async () => {
     const res = await request(app.getHttpServer())
-      .delete('/api/git/branch')
+      .delete('/tride/api/git/branch')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ repo: 'plain-repo', name: '-flag' })
@@ -1141,7 +1144,7 @@ describe('Git (e2e)', () => {
 
   it('DELETE /api/git/branch for an unknown name -> 404 BRANCH_NOT_FOUND', async () => {
     const res = await request(app.getHttpServer())
-      .delete('/api/git/branch')
+      .delete('/tride/api/git/branch')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ repo: 'plain-repo', name: 'never-existed' })
@@ -1164,7 +1167,7 @@ describe('Git (e2e)', () => {
     });
 
     const res = await request(app.getHttpServer())
-      .delete('/api/git/branch')
+      .delete('/tride/api/git/branch')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ repo: 'plain-repo', name: 'unmerged' })
@@ -1175,7 +1178,7 @@ describe('Git (e2e)', () => {
 
     // force:true actually removes it.
     await request(app.getHttpServer())
-      .delete('/api/git/branch')
+      .delete('/tride/api/git/branch')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ repo: 'plain-repo', name: 'unmerged', force: true })
@@ -1188,7 +1191,7 @@ describe('Git (e2e)', () => {
 
   it('GET /api/git/remotes with no identity header -> 401 AUTH_REQUIRED', async () => {
     const res = await request(app.getHttpServer())
-      .get('/api/git/remotes')
+      .get('/tride/api/git/remotes')
       .query({ repo: 'plain-repo' })
       .expect(401);
     expect(res.body).toEqual({
@@ -1205,7 +1208,7 @@ describe('Git (e2e)', () => {
     );
 
     const res = await request(app.getHttpServer())
-      .get('/api/git/remotes')
+      .get('/tride/api/git/remotes')
       .query({ repo: 'plain-repo' })
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(200);
@@ -1221,7 +1224,7 @@ describe('Git (e2e)', () => {
 
   it('POST /api/git/fetch with no identity header -> 401 AUTH_REQUIRED', async () => {
     const res = await request(app.getHttpServer())
-      .post('/api/git/fetch')
+      .post('/tride/api/git/fetch')
       .set('X-Webui-Request', '1')
       .send({ repo: 'plain-repo' })
       .expect(401);
@@ -1233,7 +1236,7 @@ describe('Git (e2e)', () => {
 
   it('POST /api/git/pull with no identity header -> 401 AUTH_REQUIRED', async () => {
     const res = await request(app.getHttpServer())
-      .post('/api/git/pull')
+      .post('/tride/api/git/pull')
       .set('X-Webui-Request', '1')
       .send({ repo: 'plain-repo' })
       .expect(401);
@@ -1245,7 +1248,7 @@ describe('Git (e2e)', () => {
 
   it('POST /api/git/push with no identity header -> 401 AUTH_REQUIRED', async () => {
     const res = await request(app.getHttpServer())
-      .post('/api/git/push')
+      .post('/tride/api/git/push')
       .set('X-Webui-Request', '1')
       .send({ repo: 'plain-repo' })
       .expect(401);
@@ -1259,7 +1262,7 @@ describe('Git (e2e)', () => {
     const runSpy = jest.spyOn(GitRunner.prototype, 'run');
     try {
       const wrong = await request(app.getHttpServer())
-        .post('/api/git/push')
+        .post('/tride/api/git/push')
         .set('X-Webui-Request', '1')
         .set('tailscale-user-login', SEEDED_LOGIN)
         .send({ repo: 'plain-repo', force: true, confirm: 'nope' })
@@ -1267,7 +1270,7 @@ describe('Git (e2e)', () => {
       expect(wrong.body).toMatchObject({ code: 'CONFIRMATION_REQUIRED' });
 
       const missing = await request(app.getHttpServer())
-        .post('/api/git/push')
+        .post('/tride/api/git/push')
         .set('X-Webui-Request', '1')
         .set('tailscale-user-login', SEEDED_LOGIN)
         .send({ repo: 'plain-repo', force: true })
@@ -1295,6 +1298,7 @@ describe('Git (e2e)', () => {
         imports: [AppModule],
       }).compile();
       pullApp = moduleFixture.createNestApplication();
+      configureApp(pullApp);
       await pullApp.init();
 
       const headBefore = execFileSync('git', ['rev-parse', 'HEAD'], {
@@ -1304,7 +1308,7 @@ describe('Git (e2e)', () => {
         .trim();
 
       const res = await request(pullApp.getHttpServer())
-        .post('/api/git/pull')
+        .post('/tride/api/git/pull')
         .set('X-Webui-Request', '1')
         .set('tailscale-user-login', SEEDED_LOGIN)
         .send({ repo: 'local' })
@@ -1398,12 +1402,13 @@ describe('Git (e2e)', () => {
         imports: [AppModule],
       }).compile();
       remoteApp = moduleFixture.createNestApplication();
+      configureApp(remoteApp);
       await remoteApp.init();
 
       // fetch: updates the origin/main tracking ref only, never the
       // working tree.
       await request(remoteApp.getHttpServer())
-        .post('/api/git/fetch')
+        .post('/tride/api/git/fetch')
         .set('X-Webui-Request', '1')
         .set('tailscale-user-login', SEEDED_LOGIN)
         .send({ repo: 'repo' })
@@ -1424,7 +1429,7 @@ describe('Git (e2e)', () => {
       // pull --ff-only: local hasn't diverged, so this actually merges the
       // teammate's commit in.
       await request(remoteApp.getHttpServer())
-        .post('/api/git/pull')
+        .post('/tride/api/git/pull')
         .set('X-Webui-Request', '1')
         .set('tailscale-user-login', SEEDED_LOGIN)
         .send({ repo: 'repo' })
@@ -1434,7 +1439,7 @@ describe('Git (e2e)', () => {
       // push: local's own new commit reaches the bare remote.
       writeAndCommitViaCli(localDir, 'mine.txt', 'mine\n', 'my commit');
       await request(remoteApp.getHttpServer())
-        .post('/api/git/push')
+        .post('/tride/api/git/push')
         .set('X-Webui-Request', '1')
         .set('tailscale-user-login', SEEDED_LOGIN)
         .send({ repo: 'repo' })
@@ -1469,7 +1474,7 @@ describe('Git (e2e)', () => {
 
   it('GET /api/git/stash with no identity header -> 401 AUTH_REQUIRED', async () => {
     const res = await request(app.getHttpServer())
-      .get('/api/git/stash')
+      .get('/tride/api/git/stash')
       .query({ repo: 'plain-repo' })
       .expect(401);
     expect(res.body).toEqual({
@@ -1480,7 +1485,7 @@ describe('Git (e2e)', () => {
 
   it('POST /api/git/stash with no identity header -> 401 AUTH_REQUIRED', async () => {
     const res = await request(app.getHttpServer())
-      .post('/api/git/stash')
+      .post('/tride/api/git/stash')
       .set('X-Webui-Request', '1')
       .send({ repo: 'plain-repo' })
       .expect(401);
@@ -1492,7 +1497,7 @@ describe('Git (e2e)', () => {
 
   it('POST /api/git/stash/apply with no identity header -> 401 AUTH_REQUIRED', async () => {
     const res = await request(app.getHttpServer())
-      .post('/api/git/stash/apply')
+      .post('/tride/api/git/stash/apply')
       .set('X-Webui-Request', '1')
       .send({ repo: 'plain-repo', ref: 'stash@{0}' })
       .expect(401);
@@ -1507,7 +1512,7 @@ describe('Git (e2e)', () => {
     writeFileSync(join(workspace.plainRepo, 'a.txt'), 'modified\n');
 
     await request(app.getHttpServer())
-      .post('/api/git/stash')
+      .post('/tride/api/git/stash')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ repo: 'plain-repo', message: 'wip' })
@@ -1528,7 +1533,7 @@ describe('Git (e2e)', () => {
     writeAndCommitViaCli(workspace.plainRepo, 'a.txt', 'original\n', 'initial');
     writeFileSync(join(workspace.plainRepo, 'a.txt'), 'modified\n');
     await request(app.getHttpServer())
-      .post('/api/git/stash')
+      .post('/tride/api/git/stash')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ repo: 'plain-repo', message: 'my stash message' })
@@ -1540,7 +1545,7 @@ describe('Git (e2e)', () => {
       .trim();
 
     const res = await request(app.getHttpServer())
-      .get('/api/git/stash')
+      .get('/tride/api/git/stash')
       .query({ repo: 'plain-repo' })
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(200);
@@ -1560,7 +1565,7 @@ describe('Git (e2e)', () => {
     writeFileSync(join(workspace.plainRepo, 'a.txt'), 'two\n');
     const trickyMessage = 'has\x1fembedded\x1funit separators';
     await request(app.getHttpServer())
-      .post('/api/git/stash')
+      .post('/tride/api/git/stash')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ repo: 'plain-repo', message: trickyMessage })
@@ -1568,7 +1573,7 @@ describe('Git (e2e)', () => {
 
     writeFileSync(join(workspace.plainRepo, 'a.txt'), 'three\n');
     await request(app.getHttpServer())
-      .post('/api/git/stash')
+      .post('/tride/api/git/stash')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({
@@ -1578,7 +1583,7 @@ describe('Git (e2e)', () => {
       .expect(200);
 
     const res = await request(app.getHttpServer())
-      .get('/api/git/stash')
+      .get('/tride/api/git/stash')
       .query({ repo: 'plain-repo' })
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(200);
@@ -1595,14 +1600,14 @@ describe('Git (e2e)', () => {
     writeAndCommitViaCli(workspace.plainRepo, 'a.txt', 'original\n', 'initial');
     writeFileSync(join(workspace.plainRepo, 'a.txt'), 'modified\n');
     await request(app.getHttpServer())
-      .post('/api/git/stash')
+      .post('/tride/api/git/stash')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ repo: 'plain-repo' })
       .expect(200);
 
     await request(app.getHttpServer())
-      .post('/api/git/stash/pop')
+      .post('/tride/api/git/stash/pop')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ repo: 'plain-repo', ref: 'stash@{0}' })
@@ -1612,7 +1617,7 @@ describe('Git (e2e)', () => {
       'modified\n',
     );
     const list = await request(app.getHttpServer())
-      .get('/api/git/stash')
+      .get('/tride/api/git/stash')
       .query({ repo: 'plain-repo' })
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(200);
@@ -1626,7 +1631,7 @@ describe('Git (e2e)', () => {
     writeFileSync(untrackedPath, 'junk\n');
 
     await request(app.getHttpServer())
-      .post('/api/git/stash')
+      .post('/tride/api/git/stash')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ repo: 'plain-repo', includeUntracked: true })
@@ -1641,7 +1646,7 @@ describe('Git (e2e)', () => {
     expect(cleanStatus).toBe('');
 
     await request(app.getHttpServer())
-      .post('/api/git/stash/pop')
+      .post('/tride/api/git/stash/pop')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ repo: 'plain-repo', ref: 'stash@{0}' })
@@ -1658,14 +1663,14 @@ describe('Git (e2e)', () => {
     writeAndCommitViaCli(workspace.plainRepo, 'a.txt', 'original\n', 'initial');
     writeFileSync(join(workspace.plainRepo, 'a.txt'), 'modified\n');
     await request(app.getHttpServer())
-      .post('/api/git/stash')
+      .post('/tride/api/git/stash')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ repo: 'plain-repo' })
       .expect(200);
 
     await request(app.getHttpServer())
-      .post('/api/git/stash/apply')
+      .post('/tride/api/git/stash/apply')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ repo: 'plain-repo', ref: 'stash@{0}' })
@@ -1675,7 +1680,7 @@ describe('Git (e2e)', () => {
       'modified\n',
     );
     const afterApply = await request(app.getHttpServer())
-      .get('/api/git/stash')
+      .get('/tride/api/git/stash')
       .query({ repo: 'plain-repo' })
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(200);
@@ -1687,21 +1692,21 @@ describe('Git (e2e)', () => {
     writeAndCommitViaCli(workspace.plainRepo, 'a.txt', 'original\n', 'initial');
     writeFileSync(join(workspace.plainRepo, 'a.txt'), 'modified\n');
     await request(app.getHttpServer())
-      .post('/api/git/stash')
+      .post('/tride/api/git/stash')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ repo: 'plain-repo' })
       .expect(200);
 
     await request(app.getHttpServer())
-      .post('/api/git/stash/drop')
+      .post('/tride/api/git/stash/drop')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ repo: 'plain-repo', ref: 'stash@{0}' })
       .expect(200);
 
     const list = await request(app.getHttpServer())
-      .get('/api/git/stash')
+      .get('/tride/api/git/stash')
       .query({ repo: 'plain-repo' })
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(200);
@@ -1723,14 +1728,14 @@ describe('Git (e2e)', () => {
     writeAndCommitViaCli(workspace.plainRepo, 'a.txt', 'original\n', 'initial');
     writeFileSync(join(workspace.plainRepo, 'a.txt'), 'modified\n');
     await request(app.getHttpServer())
-      .post('/api/git/stash')
+      .post('/tride/api/git/stash')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ repo: 'plain-repo' })
       .expect(200);
 
     const res = await request(app.getHttpServer())
-      .post('/api/git/stash/apply')
+      .post('/tride/api/git/stash/apply')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ repo: 'plain-repo', ref: 'stash@{5}' })
@@ -1748,7 +1753,7 @@ describe('Git (e2e)', () => {
           'stash@{0};rm -rf /',
         ]) {
           const res = await request(app.getHttpServer())
-            .post(`/api/git/stash/${endpoint}`)
+            .post(`/tride/api/git/stash/${endpoint}`)
             .set('X-Webui-Request', '1')
             .set('tailscale-user-login', SEEDED_LOGIN)
             .send({ repo: 'plain-repo', ref: malformed })

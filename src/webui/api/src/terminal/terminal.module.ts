@@ -15,7 +15,7 @@ import { TmuxService } from './tmux.service';
 // (F39).
 //
 // AuthModule is imported for `UsersService` (exported from there): the
-// `/ws/term` upgrade handler in `TerminalWsGateway` re-checks the allowlist
+// `/tride/ws/term` upgrade handler in `TerminalWsGateway` re-checks the allowlist
 // by hand, since an HTTP upgrade never reaches Nest's guard pipeline (F113).
 //
 // `TerminalWsGateway` is registered as an ordinary provider, not wired from

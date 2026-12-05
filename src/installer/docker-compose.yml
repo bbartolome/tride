@@ -3,6 +3,7 @@ services:
   tailscale:
     image: tailscale/tailscale:latest
     restart: unless-stopped
+    mem_limit: 256m
     # TS_AUTHKEY arrives via .secret rather than .env: compose only interpolates
     # ${...} from .env, so env_file is how the key reaches the container without
     # sitting in the world-readable config file.
@@ -26,6 +27,19 @@ services:
     # identity/allowlist check (webui-config.service.ts: requireAuth); a
     # TCPForward would hand that trust to whoever opens the TCP connection,
     # letting any tailnet peer spoof an admin login outright.
+    #
+    # Two path mounts on the one hostname: /tride goes to the web UI, which
+    # serves everything under that prefix itself, and / goes to opencode.
+    # Serve strips the mount path and appends the path of the target URL, so
+    # the web UI target has to carry /tride again. Each mount exists only
+    # when its backend is enabled: with opencode off nothing answers at /,
+    # and with both off Serve is left reset. The enable switches and ports
+    # below are filled in by compose from .env when the stack is brought up
+    # (they are not container variables), so a change in .env needs
+    # `docker compose up -d` to recreate this service.
+    #
+    # The allowlist behind the identity headers covers /tride only. opencode
+    # ignores those headers; its own password is all that guards /.
     command:
       - sh
       - -c
@@ -40,7 +54,12 @@ services:
         done
         if tailscale ip -4 >/dev/null 2>&1; then
           tailscale serve reset
-          tailscale serve --bg --http=80 "http://127.0.0.1:${WEBUI_PORT}"
+          if [ "${WEBUI_ENABLED:-true}" = "true" ]; then
+            tailscale serve --bg --http=80 --set-path=/tride "http://127.0.0.1:${WEBUI_PORT}/tride"
+          fi
+          if [ "${OPENCODE_ENABLED:-false}" = "true" ]; then
+            tailscale serve --bg --http=80 --set-path=/ "http://127.0.0.1:${OPENCODE_PORT:-80}"
+          fi
         else
           echo "tailscale serve: node never came up after 60s, not serving" >&2
         fi
@@ -78,6 +97,11 @@ services:
       - WEBUI_ADMIN_LOGINS=${WEBUI_ADMIN_LOGINS:-}
       - WEBUI_PORT=${WEBUI_PORT:-8088}
       - WEBUI_REQUIRE_AUTH=${WEBUI_REQUIRE_AUTH:-false}
+      # The opencode password is deliberately NOT here: it travels as a file
+      # (see .opencodepass below), never through .env or the container
+      # environment, both of which are readable far more widely.
+      - OPENCODE_ENABLED=${OPENCODE_ENABLED:-false}
+      - OPENCODE_PORT=${OPENCODE_PORT:-80}
     volumes:
       - ${HOME}/.gitconfig:${HOST_HOME_DIR}/${SSH_USER}/.gitconfig
       - ${HOME}/.bashrc.ext:${HOST_HOME_DIR}/${SSH_USER}/.bashrc.ext
@@ -91,13 +115,26 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
       # Consumed and truncated in place by cmd.sh on first start.
       - ./.sudopass:/run/devcontainer/sudopass
+      # Read-only and never truncated, unlike .sudopass: cmd.sh copies it into
+      # the state volume at EVERY start, so the host file has to keep it.
+      - ./.opencodepass:/run/devcontainer/opencodepass:ro
       - npm-global:${HOST_HOME_DIR}/${SSH_USER}/.npm-global
+      # opencode's session database, snapshots and logs. Named volumes, so
+      # they survive the container being recreated; `down -v` deletes them.
+      # ~/.config/opencode already lives in the ~/.config bind mount, and
+      # ~/.cache/opencode is a cache that is fine to lose.
+      - opencode-data:${HOST_HOME_DIR}/${SSH_USER}/.local/share/opencode
+      - opencode-state:${HOST_HOME_DIR}/${SSH_USER}/.local/state/opencode
       # Path must match cmd.sh's start_webui default for WEBUI_STATE_DIR
       # (/var/lib/devcontainer-webui), which is also the API's own tested
       # default in webui-config.service.ts — all three must stay in lockstep.
+      # cmd.sh's start_opencode and opencode-run.sh keep the password copy
+      # under the same path.
       - webui-state:/var/lib/devcontainer-webui
 
 volumes:
   ts-state:
   npm-global:
   webui-state:
+  opencode-data:
+  opencode-state:

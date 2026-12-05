@@ -10,6 +10,7 @@ import request from 'supertest';
 import type { RawData } from 'ws';
 import { WebSocket } from 'ws';
 import { AppModule } from '../src/app.module';
+import { configureApp } from '../src/bootstrap';
 
 // The success-path tests spawn a real login shell and wait for real
 // PTY/tmux round trips (plus small startup-settle sleeps) — comfortably
@@ -17,7 +18,7 @@ import { AppModule } from '../src/app.module';
 jest.setTimeout(20_000);
 
 const SEEDED_LOGIN = 'seeded-admin@example.com';
-const WS_PATH = '/ws/term';
+const WS_PATH = '/tride/ws/term';
 
 interface TicketBody {
   ticket: string;
@@ -25,7 +26,7 @@ interface TicketBody {
 }
 
 /**
- * Exercises the real `/ws/term` upgrade path end to end: real HTTP upgrade
+ * Exercises the real `/tride/ws/term` upgrade path end to end: real HTTP upgrade
  * over a real listening socket, real tmux, real `@lydell/node-pty`. Follows
  * the F122 isolation pattern established in T16/T17: a unique
  * `WEBUI_TMUX_SOCKET` and a fresh `TMUX_TMPDIR` per test, torn down with
@@ -115,6 +116,7 @@ describe('Terminal WebSocket gateway (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
+    configureApp(app);
     await app.init();
 
     const httpServer = app.getHttpServer() as import('http').Server;
@@ -345,7 +347,7 @@ describe('Terminal WebSocket gateway (e2e)', () => {
 
   async function mintTicket(sessionId: string): Promise<string> {
     const res = await request(app.getHttpServer())
-      .post(`/api/terminals/${sessionId}/ticket`)
+      .post(`/tride/api/terminals/${sessionId}/ticket`)
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(200);
