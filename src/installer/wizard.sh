@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Runs on the HOST. Populates .env and .secret, makes sure an SSH key can log
-# in, and brings the stack up. Safe to re-run: existing answers become the
+# Runs on the HOST. Populates .env, .secret, .sudopass and .opencodepass,
+# makes sure an SSH key can log in, and brings the stack up. Safe to re-run: existing answers become the
 # defaults.
 #
 # Kept to bash 3.2 features, because that is what macOS still ships.
@@ -277,6 +277,133 @@ else
   note "fix later: edit WEBUI_REQUIRE_AUTH=true in .env, then 'docker compose up -d'"
 fi
 
+# ---------------------------------------------------------------- opencode ---
+
+printf '\n== opencode ==\n\n' >&2
+
+# Set before any prompt: the .env heredoc below expands both under `set -u`,
+# and the port prompt is skipped when opencode stays off.
+OPENCODE_ENABLED=false
+default_opencode_port="$(env_get OPENCODE_PORT)"
+case "$default_opencode_port" in ''|*[!0-9]*) default_opencode_port=80 ;; esac
+OPENCODE_PORT="$default_opencode_port"
+
+# compose bind-mounts .opencodepass. If the stack was ever started before this
+# file existed, Docker created a DIRECTORY in its place, and the write further
+# down would fail. Dealt with here, before the operator types anything.
+#
+# opencode_pass_remount: set whenever the running container has to be
+# recreated to see the password. `docker compose up -d` leaves a container
+# alone when nothing in its config changed, a container only reads the
+# password when it starts, and a container created around the directory keeps
+# that mount until it is recreated.
+opencode_pass_remount=false
+if [ -d .opencodepass ]; then
+  rmdir .opencodepass 2>/dev/null \
+    || die ".opencodepass is a directory that cannot be removed (not empty, or in use) - run 'docker compose down', remove it and re-run"
+  note "removed the empty directory .opencodepass (left by a bind mount)"
+  opencode_pass_remount=true
+fi
+
+note "opencode is a second web app on the same hostname, at http://$TS_HOSTNAME/"
+note "it gives whoever logs in a shell as $SSH_USER (sudo and the Docker socket included)"
+note "ONE shared password is its only protection: the Tailscale allowlist of the"
+note "web UI does not apply to it, and it listens on every interface of the container"
+
+# The previous answer is the default, like every other prompt here: a re-run
+# that is answered with Enter throughout must not switch opencode off. A first
+# run defaults to no.
+default_opencode_hint="N"
+if [ "$(env_get OPENCODE_ENABLED)" = "true" ]; then default_opencode_hint="Y"; fi
+
+if confirm "Enable opencode?" "$default_opencode_hint"; then
+  OPENCODE_ENABLED=true
+fi
+
+opencode_password=""
+if [ "$OPENCODE_ENABLED" = "true" ]; then
+  # 80 is the port the browser itself uses for http://$TS_HOSTNAME, which is
+  # why it is the default. The value ends up inside a shell command in
+  # docker-compose.yml, so nothing but a port number is accepted.
+  while :; do
+    ask OPENCODE_PORT "Port opencode listens on inside the container" "$default_opencode_port"
+    case "$OPENCODE_PORT" in
+      ''|*[!0-9]*) note "please enter a port number"; continue ;;
+    esac
+    if [ "$OPENCODE_PORT" -lt 1 ] || [ "$OPENCODE_PORT" -gt 65535 ]; then
+      note "please enter a port between 1 and 65535"; continue
+    fi
+    if [ "$OPENCODE_PORT" = "$WEBUI_PORT" ]; then
+      note "port $WEBUI_PORT is the web UI's own - choose another"; continue
+    fi
+    break
+  done
+
+  note "the password is used for opencode only; the user name is 'opencode'"
+  note "minimum 12 characters; stored in .opencodepass (mode 0600), never in .env"
+
+  # Only the first line counts, which is also all cmd.sh installs. Read with
+  # the built-in so the value never lands in an argument list.
+  existing_pw=""
+  if [ -f .opencodepass ] && grep -q '[^[:space:]]' .opencodepass 2>/dev/null; then
+    IFS= read -r existing_pw < .opencodepass || true
+    case "$existing_pw" in *[![:space:]]*) ;; *) existing_pw="" ;; esac
+  fi
+
+  keep_existing=false
+  if [ -n "$existing_pw" ] && confirm "Keep the existing opencode password?" "Y"; then
+    keep_existing=true
+    opencode_password="$existing_pw"
+  fi
+
+  # Nothing is trimmed: a password with leading or trailing spaces is stored
+  # as typed. Only an answer with no visible character at all is refused.
+  while [ "$keep_existing" = false ]; do
+    if [ -n "$existing_pw" ]; then
+      printf '  New opencode password (hidden, min 12 chars, enter to keep existing): ' >&2
+    else
+      printf '  opencode password (hidden, min 12 chars): ' >&2
+    fi
+    IFS= read -rs opencode_password <&3 || { printf '\n' >&2; die "input ended unexpectedly - aborting"; }
+    printf '\n' >&2
+
+    if [ -z "$opencode_password" ]; then
+      if [ -n "$existing_pw" ]; then
+        opencode_password="$existing_pw"
+        break
+      fi
+      note "opencode needs a password - try again"
+      continue
+    fi
+    case "$opencode_password" in
+      *[![:space:]]*) ;;
+      *)
+        note "a password of only spaces is not allowed - try again"
+        continue
+        ;;
+    esac
+    if [ "${#opencode_password}" -lt 12 ]; then
+      note "minimum 12 characters - try again"
+      continue
+    fi
+
+    printf '  Confirm: ' >&2
+    IFS= read -rs opencode_password_confirm <&3 || { printf '\n' >&2; die "input ended unexpectedly - aborting"; }
+    printf '\n' >&2
+
+    if [ "$opencode_password" = "$opencode_password_confirm" ]; then
+      break
+    fi
+    note "passwords did not match - try again"
+  done
+
+  # A replaced password: see opencode_pass_remount above.
+  if [ -n "$existing_pw" ] && [ "$opencode_password" != "$existing_pw" ]; then
+    opencode_pass_remount=true
+  fi
+  existing_pw=""
+fi
+
 # ------------------------------------------------- host-side mount sources ---
 
 printf '\n== Host paths ==\n\n' >&2
@@ -308,6 +435,8 @@ WEBUI_ENABLED=$WEBUI_ENABLED
 WEBUI_ADMIN_LOGINS=$WEBUI_ADMIN_LOGINS
 WEBUI_PORT=$WEBUI_PORT
 WEBUI_REQUIRE_AUTH=$WEBUI_REQUIRE_AUTH
+OPENCODE_ENABLED=$OPENCODE_ENABLED
+OPENCODE_PORT=$OPENCODE_PORT
 EOF
 chmod 644 .env
 
@@ -321,14 +450,29 @@ chmod 600 .secret
 ( umask 077; printf '%s\n' "$sudo_password" > .sudopass )
 chmod 600 .sudopass
 
+# Must always exist too, for the same bind-mount reason. Unlike .sudopass it
+# is never truncated, by this script or by cmd.sh: every container start
+# reads it again. So with opencode off, or the existing password kept, a file
+# that is already there is left exactly as it is. Written with the built-in
+# printf and a redirect: the password is never an argument of a process.
+if [ -n "$opencode_password" ]; then
+  ( umask 077; printf '%s\n' "$opencode_password" > .opencodepass )
+elif [ ! -f .opencodepass ]; then
+  ( umask 077; : > .opencodepass )
+fi
+chmod 600 .opencodepass
+
 printf '\n' >&2
-note "wrote .env, .secret and .sudopass (0600), and serve.json"
+note "wrote .env, and .secret, .sudopass and .opencodepass (0600)"
 
 # ------------------------------------------------------------------- start ---
 
 printf '\n' >&2
 if ! confirm "Build and start the stack now?" "Y"; then
   note "skipped - run 'docker compose build && docker compose up -d' when ready"
+  if [ "$opencode_pass_remount" = true ]; then
+    note "the opencode password file changed - also run 'docker compose up -d --force-recreate tride' to apply it"
+  fi
   exit 0
 fi
 
@@ -339,11 +483,19 @@ if ! docker compose build --pull; then
 fi
 docker compose up -d
 
+if [ "$opencode_pass_remount" = true ]; then
+  note "the opencode password file changed - recreating the container to apply it"
+  docker compose up -d --force-recreate tride
+fi
+
 printf '\n' >&2
 note "up. connect with:"
 printf '    ssh tride\n' >&2
 printf '    ssh -p %s %s@127.0.0.1      (loopback fallback)\n' "$SSH_PORT" "$SSH_USER" >&2
 if [ "$WEBUI_ENABLED" = "true" ]; then
-  printf '    http://%s/      (web ui)\n' "$TS_HOSTNAME" >&2
+  printf '    http://%s/tride/      (web ui)\n' "$TS_HOSTNAME" >&2
+fi
+if [ "$OPENCODE_ENABLED" = "true" ]; then
+  printf '    http://%s/      (opencode, user name: opencode)\n' "$TS_HOSTNAME" >&2
 fi
 printf '\n' >&2

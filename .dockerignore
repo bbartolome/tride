@@ -16,8 +16,12 @@
 .claude
 
 # Secrets written by the setup wizard on the host; never send to the daemon.
-.env
-.secret
+# Recursive (**/), not root-relative: the Dockerfile copies the whole
+# src/installer folder into the image, and a wizard run there leaves these
+# files inside it.
+**/.env
+**/.secret
+**/.sudopass
+**/.opencodepass
 *.pem
 devcontainer_ed25519*
-.sudopass

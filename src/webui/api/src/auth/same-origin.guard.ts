@@ -63,7 +63,7 @@ export function isSameOriginRequest(
 }
 
 /**
- * The CSRF defence for the `/ws/term` WebSocket upgrade. A WEBSOCKET
+ * The CSRF defence for the `/tride/ws/term` WebSocket upgrade. A WEBSOCKET
  * upgrade handshake is an HTTP **GET**, so `isSameOriginRequest` cannot be
  * reused here: calling it with method `'GET'` short-circuits to `true` via
  * `SAFE_METHODS` and performs no `Origin` check at all — a real bypass,

@@ -45,9 +45,14 @@ function fixHeaders(proxyReq) {
   proxyReq.setHeader('Tailscale-User-Login', DEV_LOGIN);
 }
 
+// The app is served under `/tride/` (index.html `<base href>`, and
+// `serve.options.servePath` in angular.json for `ng serve`), and the API
+// serves its routes under the same prefix, so the keys carry it and no
+// path rewrite is needed. `/healthz` is the one route the API keeps at its
+// raw root.
 /** @type {import('@angular/build').ProxyConfig} */
 module.exports = {
-  '/api': {
+  '/tride/api': {
     target: API_TARGET,
     changeOrigin: true,
     configure: (proxy) => {
@@ -58,7 +63,7 @@ module.exports = {
     target: API_TARGET,
     changeOrigin: true,
   },
-  '/ws': {
+  '/tride/ws': {
     target: API_TARGET,
     changeOrigin: true,
     ws: true,

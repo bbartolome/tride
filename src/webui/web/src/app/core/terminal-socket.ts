@@ -109,11 +109,22 @@ function safeParseJson(text: string): unknown {
   }
 }
 
+/**
+ * Where the socket URL is derived from. `baseUri` is the document base
+ * (`document.baseURI`); without it the base falls back to the root of
+ * `protocol`//`host`.
+ */
+interface SocketLocation {
+  protocol: string;
+  host: string;
+  baseUri?: string;
+}
+
 export class TerminalSocket {
   private readonly wsFactory: (url: string) => WebSocket;
   private readonly clock: Clock;
   private readonly documentRef: Document | undefined;
-  private readonly locationRef: { protocol: string; host: string };
+  private readonly locationRef: SocketLocation;
 
   private ws: WebSocket | null = null;
   private generation = 0;
@@ -141,7 +152,7 @@ export class TerminalSocket {
       wsFactory?: (url: string) => WebSocket;
       clock?: Clock;
       document?: Document;
-      location?: { protocol: string; host: string };
+      location?: SocketLocation;
     },
   ) {
     this.wsFactory =
@@ -153,7 +164,12 @@ export class TerminalSocket {
     this.locationRef =
       options?.location ??
       (typeof location !== 'undefined'
-        ? { protocol: location.protocol, host: location.host }
+        ? {
+            protocol: location.protocol,
+            host: location.host,
+            baseUri:
+              typeof document !== 'undefined' ? document.baseURI : undefined,
+          }
         : { protocol: 'http:', host: 'localhost' });
     this.documentRef?.addEventListener('visibilitychange', this.onVisibilityChange);
   }
@@ -219,9 +235,19 @@ export class TerminalSocket {
   }
 
   private buildUrl(ticket: string): string {
-    const proto = this.locationRef.protocol === 'https:' ? 'wss:' : 'ws:';
-    const params = new URLSearchParams({ id: this.terminalId, ticket });
-    return `${proto}//${this.locationRef.host}/ws/term?${params.toString()}`;
+    // Relative to the document base (`<base href="/tride/">`), never to the
+    // host root: the app is mounted under a path prefix and the root of the
+    // host belongs to a different backend.
+    const base =
+      this.locationRef.baseUri ??
+      `${this.locationRef.protocol}//${this.locationRef.host}/`;
+    const url = new URL('ws/term', base);
+    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+    url.search = new URLSearchParams({
+      id: this.terminalId,
+      ticket,
+    }).toString();
+    return url.toString();
   }
 
   private async connect(): Promise<void> {

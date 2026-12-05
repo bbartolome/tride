@@ -150,7 +150,8 @@ ENV DEVCONTAINER_IMAGE=$IMAGE_REF
 COPY src/cmd.sh /usr/local/bin/cmd.sh
 COPY src/setup.sh /usr/local/bin/setup.sh
 COPY src/webui-run.sh /usr/local/bin/webui-run.sh
+COPY src/opencode-run.sh /usr/local/bin/opencode-run.sh
 COPY src/installer /opt/installer
-RUN chmod +x /usr/local/bin/cmd.sh /usr/local/bin/setup.sh /usr/local/bin/webui-run.sh
+RUN chmod +x /usr/local/bin/cmd.sh /usr/local/bin/setup.sh /usr/local/bin/webui-run.sh /usr/local/bin/opencode-run.sh
 
 CMD ["/usr/local/bin/cmd.sh"]

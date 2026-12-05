@@ -3,3 +3,4 @@
 *.pem
 devcontainer_ed25519*
 .sudopass
+.opencodepass

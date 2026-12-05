@@ -6,6 +6,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
+import { configureApp } from '../src/bootstrap';
 
 const SEEDED_LOGIN = 'seeded-admin@example.com';
 
@@ -70,6 +71,7 @@ describe('Terminal (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
+    configureApp(app);
     await app.init();
   });
 
@@ -168,7 +170,7 @@ describe('Terminal (e2e)', () => {
 
   it('GET /api/terminals with no identity header -> 401 AUTH_REQUIRED', async () => {
     const res = await request(app.getHttpServer())
-      .get('/api/terminals')
+      .get('/tride/api/terminals')
       .expect(401);
     expect(res.body).toEqual({
       code: 'AUTH_REQUIRED',
@@ -178,7 +180,7 @@ describe('Terminal (e2e)', () => {
 
   it('POST /api/terminals with no identity header -> 401 AUTH_REQUIRED', async () => {
     const res = await request(app.getHttpServer())
-      .post('/api/terminals')
+      .post('/tride/api/terminals')
       .set('X-Webui-Request', '1')
       .send({ cwd: 'proj' })
       .expect(401);
@@ -190,7 +192,7 @@ describe('Terminal (e2e)', () => {
 
   it('DELETE /api/terminals/:id with no identity header -> 401 AUTH_REQUIRED', async () => {
     const res = await request(app.getHttpServer())
-      .delete('/api/terminals/wui-000000000000')
+      .delete('/tride/api/terminals/wui-000000000000')
       .set('X-Webui-Request', '1')
       .expect(401);
     expect(res.body).toEqual({
@@ -201,7 +203,7 @@ describe('Terminal (e2e)', () => {
 
   it('POST /api/terminals/:id/ticket with no identity header -> 401 AUTH_REQUIRED', async () => {
     const res = await request(app.getHttpServer())
-      .post('/api/terminals/wui-000000000000/ticket')
+      .post('/tride/api/terminals/wui-000000000000/ticket')
       .set('X-Webui-Request', '1')
       .expect(401);
     expect(res.body).toEqual({
@@ -216,7 +218,7 @@ describe('Terminal (e2e)', () => {
 
   it('POST /api/terminals creates a shell terminal, and the tmux session really exists', async () => {
     const res = await request(app.getHttpServer())
-      .post('/api/terminals')
+      .post('/tride/api/terminals')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ cwd: 'proj' })
@@ -233,13 +235,13 @@ describe('Terminal (e2e)', () => {
 
   it('POST /api/terminals twice with mode:"shell" and the same cwd yields two DIFFERENT ids (slot increments)', async () => {
     const first = await request(app.getHttpServer())
-      .post('/api/terminals')
+      .post('/tride/api/terminals')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ cwd: 'proj' })
       .expect(200);
     const second = await request(app.getHttpServer())
-      .post('/api/terminals')
+      .post('/tride/api/terminals')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ cwd: 'proj' })
@@ -257,7 +259,7 @@ describe('Terminal (e2e)', () => {
     // label containing it would misalign every field after it when that
     // session's row gets parsed back, so it's rejected before any tmux call.
     const res = await request(app.getHttpServer())
-      .post('/api/terminals')
+      .post('/tride/api/terminals')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ cwd: 'proj', label: 'bad|label' })
@@ -271,13 +273,13 @@ describe('Terminal (e2e)', () => {
 
   it('POST /api/terminals twice with mode:"claude", same cwd, different labels -> same id, one session, first label wins (T19 quick-launch)', async () => {
     const first = await request(app.getHttpServer())
-      .post('/api/terminals')
+      .post('/tride/api/terminals')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ cwd: 'proj', mode: 'claude', label: 'test-a' })
       .expect(200);
     const second = await request(app.getHttpServer())
-      .post('/api/terminals')
+      .post('/tride/api/terminals')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ cwd: 'proj', mode: 'claude', label: 'test-b' })
@@ -290,7 +292,7 @@ describe('Terminal (e2e)', () => {
     expect(hasSession(firstBody.id)).toBe(true);
 
     const list = await request(app.getHttpServer())
-      .get('/api/terminals')
+      .get('/tride/api/terminals')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(200);
     const sessions = list.body as TerminalSummaryBody[];
@@ -320,7 +322,7 @@ describe('Terminal (e2e)', () => {
     'POST /api/terminals with cwd=%s -> 403 PATH_OUTSIDE_WORKSPACE',
     async (cwd) => {
       const res = await request(app.getHttpServer())
-        .post('/api/terminals')
+        .post('/tride/api/terminals')
         .set('X-Webui-Request', '1')
         .set('tailscale-user-login', SEEDED_LOGIN)
         .send({ cwd })
@@ -331,7 +333,7 @@ describe('Terminal (e2e)', () => {
 
   it('POST /api/terminals with cwd pointing at a file -> 400 VALIDATION_ERROR (not a `-c <file>` tmux invocation)', async () => {
     const res = await request(app.getHttpServer())
-      .post('/api/terminals')
+      .post('/tride/api/terminals')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ cwd: 'a-file.txt' })
@@ -341,7 +343,7 @@ describe('Terminal (e2e)', () => {
 
   it('POST /api/terminals with a non-existent cwd -> 400 VALIDATION_ERROR (not the generic 404)', async () => {
     const res = await request(app.getHttpServer())
-      .post('/api/terminals')
+      .post('/tride/api/terminals')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ cwd: 'does-not-exist' })
@@ -374,7 +376,7 @@ describe('Terminal (e2e)', () => {
         body.label = label;
       }
       const res = await request(app.getHttpServer())
-        .post('/api/terminals')
+        .post('/tride/api/terminals')
         .set('X-Webui-Request', '1')
         .set('tailscale-user-login', SEEDED_LOGIN)
         .send(body)
@@ -387,7 +389,7 @@ describe('Terminal (e2e)', () => {
 
   it('POST /api/terminals with an invalid mode -> 400 VALIDATION_ERROR', async () => {
     const res = await request(app.getHttpServer())
-      .post('/api/terminals')
+      .post('/tride/api/terminals')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ cwd: 'proj', mode: 'bogus' })
@@ -401,7 +403,7 @@ describe('Terminal (e2e)', () => {
 
   it('DELETE /api/terminals/:id removes the tmux session; deleting again -> 404 TERMINAL_NOT_FOUND', async () => {
     const created = await request(app.getHttpServer())
-      .post('/api/terminals')
+      .post('/tride/api/terminals')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ cwd: 'proj' })
@@ -410,14 +412,14 @@ describe('Terminal (e2e)', () => {
     expect(hasSession(id)).toBe(true);
 
     await request(app.getHttpServer())
-      .delete(`/api/terminals/${id}`)
+      .delete(`/tride/api/terminals/${id}`)
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(204);
     expect(hasSession(id)).toBe(false);
 
     const res = await request(app.getHttpServer())
-      .delete(`/api/terminals/${id}`)
+      .delete(`/tride/api/terminals/${id}`)
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(404);
@@ -426,7 +428,7 @@ describe('Terminal (e2e)', () => {
 
   it('DELETE /api/terminals/:id for an id that never existed -> 404 TERMINAL_NOT_FOUND', async () => {
     const res = await request(app.getHttpServer())
-      .delete('/api/terminals/wui-000000000000')
+      .delete('/tride/api/terminals/wui-000000000000')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(404);
@@ -435,7 +437,7 @@ describe('Terminal (e2e)', () => {
 
   it('DELETE /api/terminals/:id with a malformed id -> 404 TERMINAL_NOT_FOUND, not a 500', async () => {
     const res = await request(app.getHttpServer())
-      .delete('/api/terminals/not-a-valid-session-name')
+      .delete('/tride/api/terminals/not-a-valid-session-name')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(404);
@@ -448,7 +450,7 @@ describe('Terminal (e2e)', () => {
 
   it('POST /api/terminals/:id/ticket mints a ticket shaped {ticket, expiresAt}', async () => {
     const created = await request(app.getHttpServer())
-      .post('/api/terminals')
+      .post('/tride/api/terminals')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .send({ cwd: 'proj' })
@@ -456,7 +458,7 @@ describe('Terminal (e2e)', () => {
     const id = (created.body as TerminalSummaryBody).id;
 
     const res = await request(app.getHttpServer())
-      .post(`/api/terminals/${id}/ticket`)
+      .post(`/tride/api/terminals/${id}/ticket`)
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(200);
@@ -469,7 +471,7 @@ describe('Terminal (e2e)', () => {
 
   it('POST /api/terminals/:id/ticket for an unknown id -> 404 TERMINAL_NOT_FOUND', async () => {
     const res = await request(app.getHttpServer())
-      .post('/api/terminals/wui-000000000000/ticket')
+      .post('/tride/api/terminals/wui-000000000000/ticket')
       .set('X-Webui-Request', '1')
       .set('tailscale-user-login', SEEDED_LOGIN)
       .expect(404);

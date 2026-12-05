@@ -9,5 +9,6 @@ devcontainer_ed25519*
 .beacon-delegate/
 .claude/
 .sudopass
+.opencodepass
 
 nohup.out

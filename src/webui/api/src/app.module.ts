@@ -33,7 +33,21 @@ import { WorkspaceModule } from './workspace/workspace.module';
           rootPath:
             configService.config.staticRoot ??
             join(__dirname, '..', '..', 'web', 'browser'),
-          exclude: ['/api/{*path}', '/healthz', '/ws/{*path}'],
+          // The SPA lives under `/tride` (see bootstrap.ts). Do NOT also set
+          // `useGlobalPrefix`: with the global prefix configureApp() sets,
+          // the loader would prepend it a second time (`/tride/tride`).
+          serveRoot: '/tride',
+          // `exclude` only guards the SPA fallback and is matched against
+          // the full original path, so the entries carry the prefix.
+          // `/tride/healthz` is listed so it falls through to a JSON 404
+          // rather than answering 200 with index.html — the real health
+          // route is the unprefixed `/healthz`, which this mount no longer
+          // covers.
+          exclude: [
+            '/tride/api/{*path}',
+            '/tride/ws/{*path}',
+            '/tride/healthz',
+          ],
           serveStaticOptions: { index: false, redirect: false },
         },
       ],
