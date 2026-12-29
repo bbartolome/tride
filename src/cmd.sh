@@ -126,66 +126,13 @@ fix_home_ownership() {
   done
 }
 
-# Config for the unprivileged web-ui process reaches it through a file, not
-# inline assignments on a runuser -c line: `runuser -l` resets the
-# environment, and quoting a comma-separated allowlist through two shells is
-# a footgun. write_webui_env is run as root before start_webui drops
-# privilege.
-write_webui_env() {
-  local env_file="/run/devcontainer/webui.env"
-  local admin_logins
-  admin_logins="$(printf '%s' "${WEBUI_ADMIN_LOGINS:-}" | tr -d '[:space:]')"
-
-  mkdir -p "$(dirname "$env_file")" || return 0
-
-  {
-    printf 'WEBUI_PORT=%s\n' "${WEBUI_PORT:-8088}"
-    printf 'WEBUI_HOST=%s\n' "127.0.0.1"
-    printf 'WEBUI_DIR=%s\n' "${WEBUI_DIR:-/opt/webui}"
-    printf 'WEBUI_STATE_DIR=%s\n' "${WEBUI_STATE_DIR:-/var/lib/devcontainer-webui}"
-    printf 'WEBUI_WORKSPACE_ROOT=%s\n' "${HOST_HOME_DIR}/${SSH_USER}/workspace"
-    printf 'WEBUI_ADMIN_LOGINS=%s\n' "$admin_logins"
-    printf 'WEBUI_TMUX_SOCKET=%s\n' "webui"
-    printf 'WEBUI_REQUIRE_AUTH=%s\n' "${WEBUI_REQUIRE_AUTH:-false}"
-  } > "$env_file" 2>/dev/null || { echo "cmd.sh: failed to write $env_file - web ui will not start" >&2; return 0; }
-
-  chmod 644 "$env_file" 2>/dev/null || true
-
-  return 0
-}
-
-# Starts the Nest web-ui API under the unprivileged SSH_USER, supervised by
-# webui-run.sh so a crash there never brings down sshd or the container.
-# Must be incapable of returning nonzero: this runs under set -e, and any
-# failure here must not prevent sshd from starting.
-start_webui() {
-  if [ "${WEBUI_ENABLED:-true}" != "true" ]; then
-    echo "cmd.sh: WEBUI_ENABLED is not true - skipping web ui" >&2
-    return 0
-  fi
-
-  local webui_dir="${WEBUI_DIR:-/opt/webui}"
-  local state_dir="${WEBUI_STATE_DIR:-/var/lib/devcontainer-webui}"
-
-  if [ ! -f "$webui_dir/api/dist/main.js" ]; then
-    echo "cmd.sh: $webui_dir/api/dist/main.js not found (possible bind-mount override of $webui_dir without a build) - skipping web ui" >&2
-    return 0
-  fi
-
-  write_webui_env
-
-  mkdir -p "$state_dir" 2>/dev/null || { echo "cmd.sh: could not create $state_dir - skipping web ui" >&2; return 0; }
-  chown "$SSH_USER:$SSH_USER" "$state_dir" 2>/dev/null || true
-  chmod 700 "$state_dir" 2>/dev/null || true
-
-  # `runuser -l` (not su) gives a login shell WITHOUT PAM auth, which is what
-  # sources the .bashrc devcontainer block (N_PREFIX, npm-global PATH,
-  # SDKMAN) into the api process and every PTY it later spawns. stdout is
-  # reserved for the SETUP=true installer script on the host, so all output
-  # here is redirected to stderr; backgrounding with & is itself exempt from
-  # set -e.
-  runuser -l "$SSH_USER" -c /usr/local/bin/webui-run.sh >&2 2>&1 &
-
+# Starts opencode's server in the background as the unprivileged SSH user.
+# It listens on all interfaces, so the tailnet reaches it directly. The
+# password reaches opencode only through runuser's whitelist, and the child
+# checks that it arrived. Output goes to the log file. Must never return nonzero.
+start_opencode() {
+  expected=$([ -n "${OPENCODE_SERVER_PASSWORD:-}" ] && echo 1 || echo 0)
+  runuser -l -w OPENCODE_SERVER_PASSWORD "$SSH_USER" -c "cd \"\$HOME/workspace\" && { [ $expected != 1 ] || [ -n \"\$OPENCODE_SERVER_PASSWORD\" ] || { echo 'cmd.sh: OPENCODE_SERVER_PASSWORD did not reach opencode; not starting' >&2; exit 1; }; } && { [ -n \"\$OPENCODE_SERVER_PASSWORD\" ] || unset OPENCODE_SERVER_PASSWORD; } && exec opencode serve --hostname 0.0.0.0 --port 4096" >>/tmp/opencode-serve.log 2>&1 &
   return 0
 }
 
@@ -194,6 +141,6 @@ ensure_docker_group
 install_authorized_keys
 apply_password
 fix_home_ownership
-start_webui
+start_opencode
 
 /usr/sbin/sshd -D

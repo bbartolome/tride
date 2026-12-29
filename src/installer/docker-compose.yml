@@ -6,46 +6,18 @@ services:
     mem_limit: 256m
     # TS_AUTHKEY arrives via .secret rather than .env: compose only interpolates
     # ${...} from .env, so env_file is how the key reaches the container without
-    # sitting in the world-readable config file.
+    # sitting in the config file.
     env_file:
       - .secret
     environment:
       - TS_STATE_DIR=/var/lib/tailscale
       - TS_USERSPACE=false
       - TS_HOSTNAME=${TS_HOSTNAME}
-      - WEBUI_PORT=${WEBUI_PORT:-8088}
-    # Runs containerboot (the image's normal entrypoint) in the background,
-    # then applies the Serve config once the node has actually registered.
-    # This has to happen via the CLI rather than a static TS_SERVE_CONFIG
-    # file: Serve's HTTP mode keys its Web handler by the node's full
-    # MagicDNS cert domain, which isn't known until `tailscale up` completes,
-    # and keying it wrong means every request 404s (see wizard history).
-    # HTTP mode (not a raw TCPForward) matters beyond routing, too - it's
-    # what makes Serve terminate the connection and inject verified
-    # Tailscale-User-* identity headers, stripping any the client sent
-    # itself. tailscale-auth.guard.ts trusts those headers for the
-    # identity/allowlist check (webui-config.service.ts: requireAuth); a
-    # TCPForward would hand that trust to whoever opens the TCP connection,
-    # letting any tailnet peer spoof an admin login outright.
-    command:
-      - sh
-      - -c
-      - |
-        /usr/local/bin/containerboot &
-        cb_pid=$$!
-        trap 'kill $$cb_pid 2>/dev/null' TERM INT
-        i=0
-        while [ $$i -lt 60 ] && ! tailscale ip -4 >/dev/null 2>&1; do
-          sleep 1
-          i=$$((i + 1))
-        done
-        if tailscale ip -4 >/dev/null 2>&1; then
-          tailscale serve reset
-          tailscale serve --bg --http=80 "http://127.0.0.1:${WEBUI_PORT}"
-        else
-          echo "tailscale serve: node never came up after 60s, not serving" >&2
-        fi
-        wait $$cb_pid
+      - TS_SERVE_CONFIG=/config/serve.json
+      - TS_ACCEPT_DNS=true
+    configs:
+      - source: ts-serve
+        target: /config/serve.json
     # Published here, not on tride, because tride shares this
     # service's network namespace. Loopback-only: a fallback for when the
     # tailnet is unreachable.
@@ -70,21 +42,16 @@ services:
     container_name: tride
     restart: unless-stopped
     network_mode: "service:tailscale"
-    # cmd.sh is PID 1 and does not exec sshd, so it stays around as the
-    # parent of the daemonized tmux server the web UI spawns; init: true
-    # gives it tini so that server (and any other adopted child) gets reaped.
+    # Makes init (tini) reap orphaned child processes.
     init: true
     environment:
-      - WEBUI_ENABLED=${WEBUI_ENABLED:-true}
-      - WEBUI_ADMIN_LOGINS=${WEBUI_ADMIN_LOGINS:-}
-      - WEBUI_PORT=${WEBUI_PORT:-8088}
-      - WEBUI_REQUIRE_AUTH=${WEBUI_REQUIRE_AUTH:-false}
+      - OPENCODE_SERVER_PASSWORD=${OPENCODE_SERVER_PASSWORD:-}
     volumes:
       - ${HOME}/.gitconfig:${HOST_HOME_DIR}/${SSH_USER}/.gitconfig
       - ${HOME}/.bashrc.ext:${HOST_HOME_DIR}/${SSH_USER}/.bashrc.ext
       - ${HOME}/.ssh:${HOST_HOME_DIR}/${SSH_USER}/.ssh
-      - ${HOME}/.cline:${HOST_HOME_DIR}/${SSH_USER}/.cline
       - ${HOME}/.claude:${HOST_HOME_DIR}/${SSH_USER}/.claude
+      - ${HOME}/.claude.json:${HOST_HOME_DIR}/${SSH_USER}/.claude.json
       - ${HOME}/.config:${HOST_HOME_DIR}/${SSH_USER}/.config
       - ${HOME}/Cline:${HOST_HOME_DIR}/${SSH_USER}/Cline
       - ${HOME}/.vscode-server:${HOST_HOME_DIR}/${SSH_USER}/.vscode-server
@@ -93,12 +60,15 @@ services:
       # Consumed and truncated in place by cmd.sh on first start.
       - ./.sudopass:/run/devcontainer/sudopass
       - npm-global:${HOST_HOME_DIR}/${SSH_USER}/.npm-global
-      # Path must match cmd.sh's start_webui default for WEBUI_STATE_DIR
-      # (/var/lib/devcontainer-webui), which is also the API's own tested
-      # default in webui-config.service.ts — all three must stay in lockstep.
-      - webui-state:/var/lib/devcontainer-webui
+
+# Forwards tailnet port 80 to opencode, so http://<TS_HOSTNAME>/ needs no port.
+# Plain TCP rather than an HTTP handler: that would have to name the node's full
+# tailnet domain. Inline content needs Compose 2.23.1 or later.
+configs:
+  ts-serve:
+    content: |
+      {"TCP": {"80": {"TCPForward": "127.0.0.1:4096"}}}
 
 volumes:
   ts-state:
   npm-global:
-  webui-state:

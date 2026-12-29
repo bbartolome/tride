@@ -138,6 +138,7 @@ note "authorizing $(basename "$chosen")"
 # The container reads this file through the bind-mounted ~/.ssh.
 pubdata="$(cat "$chosen")"
 touch "$HOME/.ssh/authorized_keys"
+touch "$HOME/.claude.json"
 chmod 600 "$HOME/.ssh/authorized_keys"
 if grep -qxF "$pubdata" "$HOME/.ssh/authorized_keys" 2>/dev/null; then
   note "already present in authorized_keys"
@@ -224,58 +225,6 @@ printf '\n' >&2
 [ -n "$TS_AUTHKEY" ] || TS_AUTHKEY="$existing_authkey"
 [ -n "$TS_AUTHKEY" ] || note "no auth key set - tailscale will need 'tailscale up' run by hand"
 
-# -------------------------------------------------------------- web ui ---
-
-printf '\n== Web UI ==\n\n' >&2
-
-default_webui_enabled="$(env_get WEBUI_ENABLED)"
-[ -n "$default_webui_enabled" ] || default_webui_enabled="true"
-if [ "$default_webui_enabled" = "true" ]; then default_webui_hint="Y"; else default_webui_hint="N"; fi
-
-if confirm "Enable the web UI?" "$default_webui_hint"; then
-  WEBUI_ENABLED=true
-else
-  WEBUI_ENABLED=false
-fi
-
-default_webui_port="$(env_get WEBUI_PORT)"; [ -n "$default_webui_port" ] || default_webui_port="8088"
-WEBUI_PORT="$default_webui_port"
-
-default_admin_logins="$(env_get WEBUI_ADMIN_LOGINS)"
-if [ -z "$default_admin_logins" ] && command -v tailscale >/dev/null 2>&1; then
-  # Best-effort only: parsed with sed, not jq - macOS has neither jq nor a
-  # guaranteed python3. Pulls every LoginName out of the JSON status dump.
-  default_admin_logins="$(tailscale status --json 2>/dev/null \
-    | sed -n 's/.*"LoginName": *"\([^"]*\)".*/\1/p' \
-    | sort -u | tr '\n' ',' | sed 's/,$//')"
-fi
-
-ask WEBUI_ADMIN_LOGINS "Admin logins (comma-separated Tailscale logins)" "$default_admin_logins"
-WEBUI_ADMIN_LOGINS="$(printf '%s' "$WEBUI_ADMIN_LOGINS" | tr -d '[:space:]')"
-
-if [ -z "$WEBUI_ADMIN_LOGINS" ]; then
-  note "WARNING: no admin logins set - NOBODY will be able to use the web ui"
-  note "fix later: edit WEBUI_ADMIN_LOGINS in .env, then 'docker compose up -d'"
-else
-  IFS=',' read -ra __webui_login_list <<< "$WEBUI_ADMIN_LOGINS"
-  for __login in "${__webui_login_list[@]}"; do
-    case "$__login" in
-      ?*@?*) ;;
-      *) die "invalid admin login '$__login' - expected the form user@example.com" ;;
-    esac
-  done
-fi
-
-default_require_auth="$(env_get WEBUI_REQUIRE_AUTH)"
-if [ "$default_require_auth" = "true" ]; then default_require_auth_hint="Y"; else default_require_auth_hint="N"; fi
-
-if confirm "Require Tailscale identity/allowlist auth for the web UI? (strongly recommended)" "$default_require_auth_hint"; then
-  WEBUI_REQUIRE_AUTH=true
-else
-  WEBUI_REQUIRE_AUTH=false
-  note "WARNING: web ui auth is disabled - anything that can reach the web ui is treated as admin"
-  note "fix later: edit WEBUI_REQUIRE_AUTH=true in .env, then 'docker compose up -d'"
-fi
 
 # ------------------------------------------------- host-side mount sources ---
 
@@ -296,7 +245,10 @@ done
 
 # ------------------------------------------------------------------ output ---
 
-cat > .env <<EOF
+# Kept from the previous .env, so a password set by hand survives a re-run.
+opencode_password="$(env_get OPENCODE_SERVER_PASSWORD)"
+
+( umask 077; cat > .env.new <<EOF
 # Written by wizard.sh - re-run it to change these.
 SSH_USER=$SSH_USER
 HOST_HOME_DIR=$HOST_HOME_DIR
@@ -304,12 +256,10 @@ HOME=$HOME
 TS_HOSTNAME=$TS_HOSTNAME
 SSH_PORT=$SSH_PORT
 BASE_IMAGE=$BASE_IMAGE
-WEBUI_ENABLED=$WEBUI_ENABLED
-WEBUI_ADMIN_LOGINS=$WEBUI_ADMIN_LOGINS
-WEBUI_PORT=$WEBUI_PORT
-WEBUI_REQUIRE_AUTH=$WEBUI_REQUIRE_AUTH
+OPENCODE_SERVER_PASSWORD=$opencode_password
 EOF
-chmod 644 .env
+)
+mv .env.new .env
 
 # env_file makes .secret mandatory, so it is written even when empty.
 ( umask 077; printf 'TS_AUTHKEY=%s\n' "$TS_AUTHKEY" > .secret )
@@ -322,13 +272,14 @@ chmod 600 .secret
 chmod 600 .sudopass
 
 printf '\n' >&2
-note "wrote .env, .secret and .sudopass (0600), and serve.json"
+note "wrote .env (0600), .secret and .sudopass (0600)"
 
 # ------------------------------------------------------------------- start ---
 
 printf '\n' >&2
 if ! confirm "Build and start the stack now?" "Y"; then
   note "skipped - run 'docker compose build && docker compose up -d' when ready"
+  note "To set or change OPENCODE_SERVER_PASSWORD, edit .env, then run: docker compose up -d (not restart)."
   exit 0
 fi
 
@@ -338,12 +289,10 @@ if ! docker compose build --pull; then
   docker compose build
 fi
 docker compose up -d
+note "To set or change OPENCODE_SERVER_PASSWORD, edit .env, then run: docker compose up -d (not restart)."
 
 printf '\n' >&2
 note "up. connect with:"
 printf '    ssh tride\n' >&2
 printf '    ssh -p %s %s@127.0.0.1      (loopback fallback)\n' "$SSH_PORT" "$SSH_USER" >&2
-if [ "$WEBUI_ENABLED" = "true" ]; then
-  printf '    http://%s/      (web ui)\n' "$TS_HOSTNAME" >&2
-fi
 printf '\n' >&2

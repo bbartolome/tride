@@ -1,12 +1,6 @@
-# Keeps the Docker build context lean and prevents host-built artifacts
-# (e.g. a macOS/Linux-specific compiled pty.node under node_modules) from
-# ever reaching a COPY into the image. See src/webui/api and (from Phase 4)
-# src/webui/web, which the Dockerfile COPYs into the build.
 **/node_modules
 **/dist
-**/.angular
 **/coverage
-**/*.tsbuildinfo
 
 # VCS and local tooling/agent state — never needed inside the image.
 .git
